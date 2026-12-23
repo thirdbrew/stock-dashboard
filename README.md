@@ -1,16 +1,60 @@
 # stock-dashboard
 
-Compare up to eight stocks or ETFs on eleven switchable panels, under a chart of the focused ticker
-that shows its line, a shaded forecast range, past forecasts and dated events. The site is static,
-rebuilt nightly. Each night it also logs volatility-band forecasts before their outcomes are known and
-grades them later, so the track record is public. Rows are appended and committed before the next
-session opens, and the commit history shows when each row was added. A local mode serves the same
-pages for any ticker from your own machine.
+Compare up to eight stocks or ETFs on eleven switchable panels. The page also forecasts how far each
+one is likely to move, as a range. Every forecast is meant to be logged before the outcome is known
+and graded once it is.
 
-**Status, December 2026.** The code is complete and tested, but no public site is running: the
-nightly and weekly jobs are written and switched off. No forecast has been logged yet, so none has
-been graded and there is no track record to show. Local mode works today. Where this file describes
-the nightly site, it describes what happens once those jobs are switched on.
+![The page for a made-up company: a line of growth of 100, a shaded range for the next month, bars for past monthly forecasts, and labels for earnings, dividend and Fed dates](docs/screenshot.png)
+
+*The companies here and their numbers are made up. The shaded area is the 68% and 95% range for the
+next 21 trading sessions. Each thin vertical bar is a past monthly range, drawn at the date it was for.*
+
+**Status, December 2026.** The code is complete and tested, but there is no public site yet. The
+nightly and weekly jobs are written and switched off, so no forecast has been logged or graded and
+there is no track record to show. Local mode works today.
+
+## How the forecasts work
+
+The model is a regression on past volatility (HAR). It gives a 68% and a 95% range for the next 5 and
+21 trading sessions and says nothing about direction.
+
+To count as useful, it has to beat a plain baseline, the volatility of the last 21 sessions, on a
+Diebold-Mariano test. The threshold, the minimum sample and the dates on which the result is read are
+already fixed, before any forecast has been logged. The log itself is only ever added to, and the code
+will not write a forecast once the next session could have opened.
+
+Before a page is published, the build searches every text file for price levels, blocked tickers and
+advice wording, and a single hit stops it. The 1,450 tests run offline on made-up data.
+
+It is written in Python (pandas, NumPy), with FastAPI for local mode and plain JavaScript with Chart.js
+for the page. GitHub Actions is set up to run the two jobs.
+
+## Try it
+
+You need Python 3.12 or later. From the repository root:
+
+    pip install -e ".[dev]"
+    python -m local.server
+
+Then open `http://127.0.0.1:8791` and add a ticker. Prices come from Yahoo when you ask for them. If
+you want to publish a page of your own, read the License section first.
+
+## Contents
+
+- What it is: [What this is not](#what-this-is-not-anti-goals), [How the nightly site works](#how-the-nightly-site-works)
+- The page: [Overview](#the-page), [Chart](#the-chart), [Radar](#radar), [Rates](#rates),
+  [Crypto](#crypto), [Market and Screener](#market-and-screener), [Phone install](#install-on-a-phone)
+- The forecasts: [The bar for the scorecard](#the-bar-for-the-scorecard), [Method](#method)
+- Running it: [Blocked tickers](#blocked-tickers), [Local mode](#running-local-mode),
+  [Tests](#tests), [License](#license)
+
+## How the nightly site works
+
+None of this runs until the two jobs are switched on. The site is static, rebuilt nightly. Each night
+it also logs volatility-band forecasts before their outcomes are known and grades them later, so the
+track record is public. Rows are appended and committed before the next session opens, and the commit
+history shows when each row was added. A local mode serves the same pages for any ticker from your own
+machine.
 
 The page address is added here after the first deployment.
 
