@@ -383,6 +383,21 @@
     return out;
   }
 
+  // The lowest and the highest value the bars reach, or null when there is none. The bars are drawn by
+  // the plugin and are no dataset, so the value axis does not take them in unless it is told.
+  function barReach(bars) {
+    var out = null;
+    if (!isArr(bars)) { return out; }
+    for (var i = 0; i < bars.length; i++) {
+      var bar = bars[i];
+      if (!isObj(bar) || !isNum(bar.lo95) || !isNum(bar.hi95)) { continue; }
+      if (out === null) { out = { lo: bar.lo95, hi: bar.hi95 }; }
+      out.lo = Math.min(out.lo, bar.lo95);
+      out.hi = Math.max(out.hi, bar.hi95);
+    }
+    return out;
+  }
+
   // ---- what to draw ---------------------------------------------------------------------
   // buildView turns the page's choices into the lines, markers, bars and captions of one chart.
   // It does not touch the page, and it works when the page's common helpers (window.SD) are not
@@ -713,6 +728,9 @@
     }
     var datasets = styleDatasets(b.datasets);
     var digits = b.priceMode ? 2 : 1;
+    var yAxis = { position: "right", ticks: { maxTicksLimit: 7 }, title: { display: true, text: b.yTitle } };
+    var reach = barReach(b.bars);
+    if (reach !== null) { yAxis.suggestedMin = reach.lo; yAxis.suggestedMax = reach.hi; }
     var config = {
       type: "line",
       data: { labels: b.labels, datasets: datasets },
@@ -726,7 +744,7 @@
         layout: { padding: { top: labelPadding(b.labelRows) } },
         scales: {
           x: { ticks: { maxTicksLimit: 7, minRotation: 0, maxRotation: 0, autoSkip: true, autoSkipPadding: 12 } },
-          y: { position: "right", ticks: { maxTicksLimit: 7 }, title: { display: true, text: b.yTitle } }
+          y: yAxis
         },
         plugins: {
           legend: { position: "bottom", labels: { filter: function (l) { return l.text.indexOf(", high") < 0; } } },
@@ -780,6 +798,6 @@
     joinAxis: joinAxis, compareLine: compareLine,
     tickerEvents: tickerEvents, marketEvents: marketEvents, placeEvents: placeEvents,
     signedPct: signedPct, eventLines: eventLines,
-    conePoints: conePoints, bracketBars: bracketBars
+    conePoints: conePoints, bracketBars: bracketBars, barReach: barReach
   };
 })();

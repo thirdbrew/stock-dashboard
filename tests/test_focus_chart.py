@@ -467,6 +467,19 @@ eq(c0.options.scales.y.position, "right"); eq(c0.options.scales.y.title.text, "G
 eq(c0.options.scales.x.ticks.maxTicksLimit <= 7, true); eq(c0.options.scales.y.ticks.maxTicksLimit <= 7, true);
 eq(c0.options.scales.x.ticks.maxRotation, 0); eq(c0.options.scales.x.ticks.minRotation, 0);
 eq(c0.plugins[0].id, "sdMarkers");
+// the bars of the past forecasts are not datasets, so the value axis is told how far they reach: here one bar goes
+// above and below every line (hand values: base 50, bounds -0.4 and +2.0, so 30 and 150; the lines span 50 to 114.4)
+near([c0.options.scales.y.suggestedMin, c0.options.scales.y.suggestedMax], [40, 60]);        // the bar of V itself
+var tallItem = Object.assign({}, item, { chart: Object.assign({}, item.chart, { brackets: [
+  { date: "2026-03-04", outcome_date: "2026-03-06", lo68: -0.2, hi68: 1.0, lo95: -0.4, hi95: 2.0 },
+  { date: "2026-03-04", outcome_date: "2026-03-05", lo68: -0.1, hi68: 0.1, lo95: -0.2, hi95: 0.2 }] }) });
+FakeChart.made = []; F.draw(boxL, Object.assign({}, V, { item: tallItem }));
+var yTall = FakeChart.made[0].config.options.scales.y;
+near([yTall.suggestedMin, yTall.suggestedMax], [30, 150]);
+// with the past forecasts switched off, or none to draw, the axis follows the lines alone
+FakeChart.made = []; F.draw(boxL, Object.assign({}, V, { item: tallItem, brackets: false }));
+eq(["suggestedMin", "suggestedMax"].map(function (k) { return k in FakeChart.made[0].config.options.scales.y; }), [false, false]);
+eq(F.barReach([]), null); eq(F.barReach(null), null); eq(F.barReach([null, { lo95: "a", hi95: 3 }]), null);
 var tt = c0.options.plugins.tooltip, dsL = c0.data.datasets;
 eq(tt.filter({ dataset: { label: "95% range, high" } }), false); eq(tt.filter({ dataset: { label: "68% range, high" } }), false);
 eq(tt.filter({ dataset: { label: "95% range" } }), true); eq(tt.filter({ dataset: { label: "AAA, growth of 100" } }), true);
