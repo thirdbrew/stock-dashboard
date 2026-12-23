@@ -1,0 +1,75 @@
+# Nightly build, shortly after the US market close. Tonight's forecast rows are committed first,
+# even when the page build fails its checks; the page is published only when the build succeeded.
+name: nightly
+on:
+  schedule:
+    # GitHub cron is UTC, so the New York time shifts by an hour with daylight saving: 03:15 UTC
+    # is 22:15 in winter and 23:15 in summer, Monday to Friday nights (Tuesday to Saturday UTC).
+    - cron: "15 3 * * 2-6"
+  workflow_dispatch: {}
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: stockdash-cache
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]" -c constraints.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: cache
+          key: cache-${{ github.run_id }}
+          restore-keys: |
+            cache-
+      - name: Tests
+        run: pytest -q
+      - id: build
+        name: Build the site and append tonight's forecasts
+        continue-on-error: true
+        env:
+          STOCKDASH_BLOCKED: ${{ secrets.STOCKDASH_BLOCKED }}
+        run: python build.py --mode public --out out --cache cache
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: cache
+          key: cache-${{ github.run_id }}
+      - name: Commit the forecast log
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/commit_push.sh "forecasts $(TZ=America/New_York date +%F)" forecasts
+      - uses: actions/configure-pages@v5
+        if: steps.build.outcome == 'success'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.build.outcome == 'success'
+        with:
+          path: out
+      - name: Fail the run if the build failed
+        if: steps.build.outcome != 'success'
+        run: |
+          echo "the build step failed; forecasts were committed, the page was not published"
+          exit 1
+  deploy:
+    needs: build
+    if: needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

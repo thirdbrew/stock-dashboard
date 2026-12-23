@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock dashboard</title>
+<link rel="stylesheet" href="static/style.css">
+{% if mode == "public" %}<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f1217">
+<link rel="icon" href="static/icons/icon-192.png">
+<link rel="apple-touch-icon" href="static/icons/apple-touch-icon.png">
+{% endif %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" integrity="sha256-dEAdc43T4D7l37O2hBIQ/ixOrYqWDEARykugt4qf2PM=" crossorigin="anonymous"></script>
+</head>
+<body data-mode="{{ mode }}">
+<script src="static/layout.js"></script>
+<script src="static/app.js"></script>
+<script src="static/focus_chart.js"></script>
+<script src="static/market_data.js"></script>
+<script src="static/market.js"></script>
+<script>{{ common_js|safe }}</script>
+<header class="topbar">
+  <div class="tb-in">
+    <div class="brand">Stock dashboard</div>
+    <div class="picker">
+      <label class="vh" for="ticker-input">Ticker (up to eight)</label>
+      <input id="ticker-input" class="search" type="text" list="ticker-list" placeholder="Add a ticker" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12">
+      <datalist id="ticker-list"></datalist>
+      <button id="add-ticker" type="button">Add</button>
+    </div>
+    <ul id="chosen" class="chips" aria-label="Chosen tickers"></ul>
+    <button id="radar-bell" type="button" class="bell" aria-label="Radar" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.5 15.5V17h15v-1.5L18 12.6V9a6 6 0 0 0-6-6z"></path><path d="M9.5 19.5a2.5 2.5 0 0 0 5 0"></path></svg>
+      <span id="radar-count" class="bell-badge" hidden></span>
+    </button>
+    <div id="theme-switch" class="seg" role="group" aria-label="Theme"></div>
+    <button id="settings-button" type="button" aria-expanded="false" aria-controls="settings">Panels</button>
+  </div>
+  <p id="message" class="message" role="status"></p>
+  <div id="settings" class="settings" hidden>
+    <div id="panel-toggles" class="toggles" role="group" aria-label="Panels to show"></div>
+  </div>
+</header>
+<main class="wrap">
+  <div id="view-switch" class="seg fill views" role="group" aria-label="View"></div>
+  <p id="mode-banner" class="banner" role="note"></p>
+  <ul id="warnings" class="warnings" aria-label="Build warnings"></ul>
+  <div id="view-tickers">
+  <section id="ticker-head" class="head" aria-label="Focused ticker" hidden>
+    <div class="h1row">
+      <h1 id="head-symbol"></h1>
+      <span id="head-name" class="nm"></span>
+      <span id="head-kind" class="badge-type"></span>
+    </div>
+    <div class="h2row">
+      <span id="head-change" class="chg"></span>
+      <span id="head-price"></span>
+      <span id="head-asof" class="muted"></span>
+    </div>
+    <p id="head-note" class="note"></p>
+  </section>
+  <section id="focus-card" class="card chartcard" aria-label="Chart of the focused ticker">
+    <div class="toolbar">
+      <div id="range-buttons" class="seg" role="group" aria-label="Range"></div>
+      <div id="chart-switches" class="pills" role="group" aria-label="Chart options"></div>
+    </div>
+    <div id="focus-body" class="focus-body"></div>
+  </section>
+  <section id="key-figures" class="cards" aria-label="Key figures" hidden></section>
+  <div id="panel-tabs" class="tabs" role="tablist" aria-label="Panels"></div>
+{% for p in panels %}{{ p.template|safe }}
+{% endfor %}  </div>
+  <section id="view-market" aria-label="Market"></section>
+  <section id="view-screener" aria-label="Screener"></section>
+  <div id="market-detail" class="card" role="region" aria-label="Details of one name" hidden></div>
+  <div id="market-tip" aria-hidden="true" hidden></div>
+  <p id="status" class="status" role="status"></p>
+</main>
+<footer>
+  <p>Sources: Yahoo Finance{% if mode == "public" %} (no price levels){% endif %}, FINRA, Wikipedia (list of index members, CC BY-SA 4.0), Federal Reserve, Bureau of Labor Statistics. Forecast ranges assume zero drift; they say nothing about direction. Nothing here is a recommendation.</p>
+</footer>
+</body>
+</html>

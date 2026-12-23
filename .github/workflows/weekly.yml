@@ -1,0 +1,45 @@
+# Weekly refresh of the stock universe and fundamentals, Saturday morning.
+name: weekly
+on:
+  schedule:
+    # GitHub cron is UTC, so the New York time shifts by an hour with daylight saving: 15:00 UTC
+    # is 10:00 in winter and 11:00 in summer, on Saturdays.
+    - cron: "0 15 * * 6"
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: stockdash-cache
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]" -c constraints.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: cache
+          key: cache-${{ github.run_id }}
+          restore-keys: |
+            cache-
+      - name: Refresh the universe and the fundamentals
+        env:
+          STOCKDASH_BLOCKED: ${{ secrets.STOCKDASH_BLOCKED }}
+        run: python weekly.py --cache cache
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: cache
+          key: cache-${{ github.run_id }}
+      - name: Commit the universe file
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/commit_push.sh "universe $(date -u +%F)" config/universe.csv

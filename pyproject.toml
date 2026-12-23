@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stock-dashboard"
+version = "0.1.0"
+description = "Compare stocks and ETFs on switchable panels, with graded volatility-band forecasts."
+requires-python = ">=3.12"
+dependencies = [
+    "pandas>=3.0",
+    "numpy>=2.5",
+    "scipy",
+    "jinja2>=3.1",
+    "yfinance>=1.4",
+    "requests",
+    "lxml>=6",
+    "fastapi>=0.139",
+    "uvicorn>=0.50",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9", "httpx>=0.28", "pyyaml"]
+
+[tool.setuptools.packages.find]
+include = ["core*", "panels*", "local*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
