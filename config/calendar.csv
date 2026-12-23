@@ -1,0 +1,101 @@
+# Typed from the agencies' own pages on 2026-12-06; each row carries its source page.
+# FOMC dates after the next meeting are tentative until the Federal Reserve confirms them.
+# HOLIDAY rows are full market closures only (early-close days are not listed).
+# FOMC rows before 2026-12-01 are past decision days, typed from the Federal Reserve's pages and checked there; they feed the chart's past markers.
+date,kind,label,source
+2021-12-15,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2022-01-26,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2022-03-16,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2022-05-04,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2022-06-15,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2022-07-27,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2022-09-21,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2022-11-02,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2022-12-14,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2023-02-01,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2023-03-22,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2023-05-03,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2023-06-14,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2023-07-26,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2023-09-20,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2023-11-01,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2023-12-13,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2024-01-31,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2024-03-20,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2024-05-01,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2024-06-12,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2024-07-31,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2024-09-18,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2024-11-07,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2024-12-18,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2025-01-29,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2025-03-19,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2025-05-07,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2025-06-18,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2025-07-30,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2025-09-17,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2025-10-29,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2025-12-10,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2026-01-28,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2026-03-18,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2026-04-29,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2026-06-17,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2026-07-29,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2026-09-16,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2026-10-28,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2026-12-04,NFP,Employment Situation for November 2026,https://www.bls.gov/schedule/news_release/empsit.htm
+2026-12-09,FOMC,FOMC decision,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2026-12-10,CPI,CPI for November 2026,https://www.bls.gov/schedule/news_release/cpi.htm
+2026-12-25,HOLIDAY,Christmas Day,https://www.nyse.com/trade/hours-calendars
+2027-01-01,HOLIDAY,New Year's Day,https://www.nyse.com/trade/hours-calendars
+2027-01-08,NFP,Employment Situation for December 2026,https://www.bls.gov/schedule/news_release/empsit.htm
+2027-01-13,CPI,CPI for December 2026,https://www.bls.gov/schedule/news_release/cpi.htm
+2027-01-18,HOLIDAY,Martin Luther King Jr. Day,https://www.nyse.com/trade/hours-calendars
+2027-01-27,FOMC,FOMC decision (tentative date),https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2027-02-05,NFP,Employment Situation for January 2027,https://www.bls.gov/schedule/news_release/empsit.htm
+2027-02-11,CPI,CPI for January 2027,https://www.bls.gov/schedule/news_release/cpi.htm
+2027-02-15,HOLIDAY,Washington's Birthday,https://www.nyse.com/trade/hours-calendars
+2027-03-05,NFP,Employment Situation for February 2027,https://www.bls.gov/schedule/news_release/empsit.htm
+2027-03-10,CPI,CPI for February 2027,https://www.bls.gov/schedule/news_release/cpi.htm
+2027-03-17,FOMC,FOMC decision (tentative date),https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2027-03-26,HOLIDAY,Good Friday,https://www.nyse.com/trade/hours-calendars
+2027-04-02,NFP,Employment Situation for March 2027,https://www.bls.gov/schedule/news_release/empsit.htm
+2027-04-13,CPI,CPI for March 2027,https://www.bls.gov/schedule/news_release/cpi.htm
+2027-04-28,FOMC,FOMC decision (tentative date),https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2027-05-07,NFP,Employment Situation for April 2027,https://www.bls.gov/schedule/news_release/empsit.htm
+2027-05-12,CPI,CPI for April 2027,https://www.bls.gov/schedule/news_release/cpi.htm
+2027-05-31,HOLIDAY,Memorial Day,https://www.nyse.com/trade/hours-calendars
+2027-06-04,NFP,Employment Situation for May 2027,https://www.bls.gov/schedule/news_release/empsit.htm
+2027-06-09,FOMC,FOMC decision (tentative date),https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2027-06-10,CPI,CPI for May 2027,https://www.bls.gov/schedule/news_release/cpi.htm
+2027-06-18,HOLIDAY,Juneteenth National Independence Day (observed),https://www.nyse.com/trade/hours-calendars
+2027-07-02,NFP,Employment Situation for June 2027,https://www.bls.gov/schedule/news_release/empsit.htm
+2027-07-05,HOLIDAY,Independence Day (observed),https://www.nyse.com/trade/hours-calendars
+2027-07-14,CPI,CPI for June 2027,https://www.bls.gov/schedule/news_release/cpi.htm
+2027-07-28,FOMC,FOMC decision (tentative date),https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2027-08-06,NFP,Employment Situation for July 2027,https://www.bls.gov/schedule/news_release/empsit.htm
+2027-08-11,CPI,CPI for July 2027,https://www.bls.gov/schedule/news_release/cpi.htm
+2027-09-03,NFP,Employment Situation for August 2027,https://www.bls.gov/schedule/news_release/empsit.htm
+2027-09-06,HOLIDAY,Labor Day,https://www.nyse.com/trade/hours-calendars
+2027-09-14,CPI,CPI for August 2027,https://www.bls.gov/schedule/news_release/cpi.htm
+2027-09-15,FOMC,FOMC decision (tentative date),https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2027-10-08,NFP,Employment Situation for September 2027,https://www.bls.gov/schedule/news_release/empsit.htm
+2027-10-14,CPI,CPI for September 2027,https://www.bls.gov/schedule/news_release/cpi.htm
+2027-10-27,FOMC,FOMC meeting listed as Monetary Policy Strategy Meeting (tentative date),https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2027-11-05,NFP,Employment Situation for October 2027,https://www.bls.gov/schedule/news_release/empsit.htm
+2027-11-10,CPI,CPI for October 2027,https://www.bls.gov/schedule/news_release/cpi.htm
+2027-11-17,FOMC,FOMC decision (tentative date),https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2027-11-25,HOLIDAY,Thanksgiving Day,https://www.nyse.com/trade/hours-calendars
+2027-12-03,NFP,Employment Situation for November 2027,https://www.bls.gov/schedule/news_release/empsit.htm
+2027-12-10,CPI,CPI for November 2027,https://www.bls.gov/schedule/news_release/cpi.htm
+2027-12-24,HOLIDAY,Christmas Day (observed),https://www.nyse.com/trade/hours-calendars
+2028-01-17,HOLIDAY,Martin Luther King Jr. Day,https://www.nyse.com/trade/hours-calendars
+2028-01-26,FOMC,FOMC decision (tentative date),https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+2028-02-21,HOLIDAY,Washington's Birthday,https://www.nyse.com/trade/hours-calendars
+2028-04-14,HOLIDAY,Good Friday,https://www.nyse.com/trade/hours-calendars
+2028-05-29,HOLIDAY,Memorial Day,https://www.nyse.com/trade/hours-calendars
+2028-06-19,HOLIDAY,Juneteenth National Independence Day,https://www.nyse.com/trade/hours-calendars
+2028-07-04,HOLIDAY,Independence Day,https://www.nyse.com/trade/hours-calendars
+2028-09-04,HOLIDAY,Labor Day,https://www.nyse.com/trade/hours-calendars
+2028-11-23,HOLIDAY,Thanksgiving Day,https://www.nyse.com/trade/hours-calendars
+2028-12-25,HOLIDAY,Christmas Day,https://www.nyse.com/trade/hours-calendars

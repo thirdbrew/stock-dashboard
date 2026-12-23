@@ -1,0 +1,569 @@
+ticker,name,kind,sector
+SPY,SPDR S&P 500 ETF Trust,etf,
+IVV,iShares Core S&P 500 ETF,etf,
+VOO,Vanguard S&P 500 ETF,etf,
+VTI,Vanguard Total Stock Market ETF,etf,
+QQQ,Invesco QQQ Trust,etf,
+IWM,iShares Russell 2000 ETF,etf,
+DIA,SPDR Dow Jones Industrial Average ETF Trust,etf,
+VT,Vanguard Total World Stock ETF,etf,
+VEA,Vanguard FTSE Developed Markets ETF,etf,
+VWO,Vanguard FTSE Emerging Markets ETF,etf,
+EFA,iShares MSCI EAFE ETF,etf,
+EEM,iShares MSCI Emerging Markets ETF,etf,
+VXUS,Vanguard Total International Stock ETF,etf,
+ACWI,iShares MSCI ACWI ETF,etf,
+XLB,Materials Select Sector SPDR Fund,etf,
+XLC,Communication Services Select Sector SPDR Fund,etf,
+XLE,Energy Select Sector SPDR Fund,etf,
+XLF,Financial Select Sector SPDR Fund,etf,
+XLI,Industrial Select Sector SPDR Fund,etf,
+XLK,Technology Select Sector SPDR Fund,etf,
+XLP,Consumer Staples Select Sector SPDR Fund,etf,
+XLRE,Real Estate Select Sector SPDR Fund,etf,
+XLU,Utilities Select Sector SPDR Fund,etf,
+XLV,Health Care Select Sector SPDR Fund,etf,
+XLY,Consumer Discretionary Select Sector SPDR Fund,etf,
+SMH,VanEck Semiconductor ETF,etf,
+XBI,SPDR S&P Biotech ETF,etf,
+KRE,SPDR S&P Regional Banking ETF,etf,
+ITB,iShares U.S. Home Construction ETF,etf,
+AGG,iShares Core U.S. Aggregate Bond ETF,etf,
+BND,Vanguard Total Bond Market ETF,etf,
+TLT,iShares 20+ Year Treasury Bond ETF,etf,
+IEF,iShares 7-10 Year Treasury Bond ETF,etf,
+SHY,iShares 1-3 Year Treasury Bond ETF,etf,
+LQD,iShares iBoxx $ Investment Grade Corporate Bond ETF,etf,
+HYG,iShares iBoxx $ High Yield Corporate Bond ETF,etf,
+TIP,iShares TIPS Bond ETF,etf,
+MUB,iShares National Muni Bond ETF,etf,
+BIL,SPDR Bloomberg 1-3 Month T-Bill ETF,etf,
+SGOV,iShares 0-3 Month Treasury Bond ETF,etf,
+EMB,iShares J.P. Morgan USD Emerging Markets Bond ETF,etf,
+MTUM,iShares MSCI USA Momentum Factor ETF,etf,
+QUAL,iShares MSCI USA Quality Factor ETF,etf,
+USMV,iShares MSCI USA Min Vol Factor ETF,etf,
+VLUE,iShares MSCI USA Value Factor ETF,etf,
+SIZE,iShares MSCI USA Size Factor ETF,etf,
+IWD,iShares Russell 1000 Value ETF,etf,
+IWF,iShares Russell 1000 Growth ETF,etf,
+VUG,Vanguard Growth ETF,etf,
+VTV,Vanguard Value ETF,etf,
+SCHD,Schwab U.S. Dividend Equity ETF,etf,
+VIG,Vanguard Dividend Appreciation ETF,etf,
+RSP,Invesco S&P 500 Equal Weight ETF,etf,
+SPLV,Invesco S&P 500 Low Volatility ETF,etf,
+GLD,SPDR Gold Shares,etf,
+SLV,iShares Silver Trust,etf,
+DBC,Invesco DB Commodity Index Tracking Fund,etf,
+VNQ,Vanguard Real Estate ETF,etf,
+GDX,VanEck Gold Miners ETF,etf,
+IBIT,iShares Bitcoin Trust ETF,etf,
+FBTC,Fidelity Wise Origin Bitcoin Fund,etf,
+GBTC,Grayscale Bitcoin Trust ETF,etf,
+ETHA,iShares Ethereum Trust ETF,etf,
+ETHE,Grayscale Ethereum Trust ETF,etf,
+BSOL,Bitwise Solana Staking ETF,etf,
+MMM,3M,stock,Industrials
+AOS,A. O. Smith,stock,Industrials
+ABT,Abbott Laboratories,stock,Health Care
+ABBV,AbbVie,stock,Health Care
+ACN,Accenture,stock,Information Technology
+ADBE,Adobe Inc.,stock,Information Technology
+AMD,Advanced Micro Devices,stock,Information Technology
+AFL,Aflac,stock,Financials
+A,Agilent Technologies,stock,Health Care
+APD,Air Products,stock,Materials
+ABNB,Airbnb,stock,Consumer Discretionary
+AKAM,Akamai Technologies,stock,Information Technology
+ALB,Albemarle Corporation,stock,Materials
+ARE,Alexandria Real Estate Equities,stock,Real Estate
+ALGN,Align Technology,stock,Health Care
+ALLE,Allegion,stock,Industrials
+LNT,Alliant Energy,stock,Utilities
+ALL,Allstate,stock,Financials
+GOOGL,Alphabet Inc. (Class A),stock,Communication Services
+GOOG,Alphabet Inc. (Class C),stock,Communication Services
+MO,Altria,stock,Consumer Staples
+AMZN,Amazon,stock,Consumer Discretionary
+AMCR,Amcor,stock,Materials
+AEE,Ameren,stock,Utilities
+AEP,American Electric Power,stock,Utilities
+AXP,American Express,stock,Financials
+AIG,American International Group,stock,Financials
+AMT,American Tower,stock,Real Estate
+AWK,American Water Works,stock,Utilities
+AMP,Ameriprise Financial,stock,Financials
+AME,Ametek,stock,Industrials
+AMGN,Amgen,stock,Health Care
+APH,Amphenol,stock,Information Technology
+ADI,Analog Devices,stock,Information Technology
+AON,Aon plc,stock,Financials
+APA,APA Corporation,stock,Energy
+APO,Apollo Global Management,stock,Financials
+AAPL,Apple Inc.,stock,Information Technology
+AMAT,Applied Materials,stock,Information Technology
+APP,AppLovin,stock,Communication Services
+APTV,Aptiv,stock,Consumer Discretionary
+ACGL,Arch Capital Group,stock,Financials
+ADM,Archer Daniels Midland,stock,Consumer Staples
+ARES,Ares Management,stock,Financials
+ANET,Arista Networks,stock,Information Technology
+AJG,Arthur J. Gallagher & Co.,stock,Financials
+AIZ,Assurant,stock,Financials
+T,AT&T,stock,Communication Services
+ATO,Atmos Energy,stock,Utilities
+ADSK,Autodesk,stock,Information Technology
+ADP,Automatic Data Processing,stock,Industrials
+AZO,AutoZone,stock,Consumer Discretionary
+AVY,Avery Dennison,stock,Materials
+AXON,Axon Enterprise,stock,Industrials
+BKR,Baker Hughes,stock,Energy
+BALL,Ball Corporation,stock,Materials
+BAC,Bank of America,stock,Financials
+BAX,Baxter International,stock,Health Care
+BDX,Becton Dickinson,stock,Health Care
+BRK-B,Berkshire Hathaway,stock,Financials
+BBY,Best Buy,stock,Consumer Discretionary
+BIIB,Biogen,stock,Health Care
+BLK,BlackRock,stock,Financials
+BX,Blackstone Inc.,stock,Financials
+XYZ,"Block, Inc.",stock,Financials
+BE,Bloom Energy,stock,Industrials
+BNY,BNY Mellon,stock,Financials
+BA,Boeing,stock,Industrials
+BKNG,Booking Holdings,stock,Consumer Discretionary
+BSX,Boston Scientific,stock,Health Care
+BMY,Bristol Myers Squibb,stock,Health Care
+AVGO,Broadcom,stock,Information Technology
+BR,Broadridge Financial Solutions,stock,Industrials
+BRO,Brown & Brown,stock,Financials
+BF-B,Brown–Forman,stock,Consumer Staples
+BG,Bunge Global,stock,Consumer Staples
+BXP,"BXP, Inc.",stock,Real Estate
+CHRW,C.H. Robinson,stock,Industrials
+CDNS,Cadence Design Systems,stock,Information Technology
+CPT,Camden Property Trust,stock,Real Estate
+COF,Capital One,stock,Financials
+CAH,Cardinal Health,stock,Health Care
+CCL,Carnival Corporation,stock,Consumer Discretionary
+CARR,Carrier Global,stock,Industrials
+CVNA,Carvana,stock,Consumer Discretionary
+CASY,Casey's,stock,Consumer Staples
+CAT,Caterpillar Inc.,stock,Industrials
+CBOE,Cboe Global Markets,stock,Financials
+CBRE,CBRE Group,stock,Real Estate
+CDW,CDW Corporation,stock,Information Technology
+COR,Cencora,stock,Health Care
+CNC,Centene Corporation,stock,Health Care
+CNP,CenterPoint Energy,stock,Utilities
+CF,CF Industries,stock,Materials
+CRL,Charles River Laboratories,stock,Health Care
+SCHW,Charles Schwab Corporation,stock,Financials
+CHTR,Charter Communications,stock,Communication Services
+CVX,Chevron Corporation,stock,Energy
+CMG,Chipotle Mexican Grill,stock,Consumer Discretionary
+CB,Chubb Limited,stock,Financials
+CHD,Church & Dwight,stock,Consumer Staples
+CIEN,Ciena,stock,Information Technology
+CI,Cigna,stock,Health Care
+CINF,Cincinnati Financial,stock,Financials
+CTAS,Cintas,stock,Industrials
+CSCO,Cisco,stock,Information Technology
+C,Citigroup,stock,Financials
+CFG,Citizens Financial Group,stock,Financials
+CLX,Clorox,stock,Consumer Staples
+CME,CME Group,stock,Financials
+CMS,CMS Energy,stock,Utilities
+KO,Coca-Cola Company (The),stock,Consumer Staples
+CTSH,Cognizant,stock,Information Technology
+COHR,Coherent Corp.,stock,Information Technology
+COIN,Coinbase,stock,Financials
+CL,Colgate-Palmolive,stock,Consumer Staples
+CMCSA,Comcast,stock,Communication Services
+FIX,Comfort Systems USA,stock,Industrials
+COP,ConocoPhillips,stock,Energy
+ED,Consolidated Edison,stock,Utilities
+STZ,Constellation Brands,stock,Consumer Staples
+CEG,Constellation Energy,stock,Utilities
+COO,Cooper Companies (The),stock,Health Care
+CPRT,Copart,stock,Industrials
+GLW,Corning Inc.,stock,Information Technology
+CPAY,Corpay,stock,Financials
+CSGP,CoStar Group,stock,Real Estate
+COST,Costco,stock,Consumer Staples
+CRH,CRH plc,stock,Materials
+CRWD,CrowdStrike,stock,Information Technology
+CCI,Crown Castle,stock,Real Estate
+CSX,CSX Corporation,stock,Industrials
+CMI,Cummins,stock,Industrials
+CVS,CVS Health,stock,Health Care
+DHR,Danaher Corporation,stock,Health Care
+DRI,Darden Restaurants,stock,Consumer Discretionary
+DDOG,Datadog,stock,Information Technology
+DVA,DaVita,stock,Health Care
+DECK,Deckers Brands,stock,Consumer Discretionary
+DE,Deere & Company,stock,Industrials
+DELL,Dell Technologies,stock,Information Technology
+DAL,Delta Air Lines,stock,Industrials
+DVN,Devon Energy,stock,Energy
+DXCM,Dexcom,stock,Health Care
+FANG,Diamondback Energy,stock,Energy
+DLR,Digital Realty,stock,Real Estate
+DG,Dollar General,stock,Consumer Staples
+DLTR,Dollar Tree,stock,Consumer Staples
+D,Dominion Energy,stock,Utilities
+DPZ,Domino's,stock,Consumer Discretionary
+DASH,DoorDash,stock,Consumer Discretionary
+DOV,Dover Corporation,stock,Industrials
+DOW,Dow Inc.,stock,Materials
+DHI,D. R. Horton,stock,Consumer Discretionary
+DTE,DTE Energy,stock,Utilities
+DUK,Duke Energy,stock,Utilities
+DD,DuPont,stock,Industrials
+ETN,Eaton Corporation,stock,Industrials
+EBAY,eBay Inc.,stock,Consumer Discretionary
+ECHO,EchoStar,stock,Communication Services
+ECL,Ecolab,stock,Materials
+EIX,Edison International,stock,Utilities
+EW,Edwards Lifesciences,stock,Health Care
+ELV,Elevance Health,stock,Health Care
+EME,Emcor,stock,Industrials
+EMR,Emerson Electric,stock,Industrials
+ETR,Entergy,stock,Utilities
+EOG,EOG Resources,stock,Energy
+EQT,EQT Corporation,stock,Energy
+EFX,Equifax,stock,Industrials
+EQIX,Equinix,stock,Real Estate
+ERIE,Erie Indemnity,stock,Financials
+ESS,Essex Property Trust,stock,Real Estate
+EL,Estée Lauder Companies (The),stock,Consumer Staples
+EG,Everest Group,stock,Financials
+EVRG,Evergy,stock,Utilities
+P,Everpure,stock,Information Technology
+ES,Eversource Energy,stock,Utilities
+EXC,Exelon,stock,Utilities
+EXE,Expand Energy,stock,Energy
+EXPE,Expedia Group,stock,Consumer Discretionary
+EXPD,Expeditors International,stock,Industrials
+EXR,Extra Space Storage,stock,Real Estate
+XOM,ExxonMobil,stock,Energy
+FFIV,"F5, Inc.",stock,Information Technology
+FDS,FactSet,stock,Financials
+FICO,Fair Isaac,stock,Information Technology
+FAST,Fastenal,stock,Industrials
+FRT,Federal Realty Investment Trust,stock,Real Estate
+FDX,FedEx,stock,Industrials
+FDXF,FedEx Freight,stock,Industrials
+FERG,Ferguson Enterprises,stock,Industrials
+FIS,Fidelity National Information Services,stock,Financials
+FITB,Fifth Third Bancorp,stock,Financials
+FSLR,First Solar,stock,Information Technology
+FE,FirstEnergy,stock,Utilities
+FISV,Fiserv,stock,Financials
+FLEX,Flex Ltd.,stock,Information Technology
+F,Ford Motor Company,stock,Consumer Discretionary
+FTNT,Fortinet,stock,Information Technology
+FTV,Fortive,stock,Industrials
+FOXA,Fox Corporation (Class A),stock,Communication Services
+FOX,Fox Corporation (Class B),stock,Communication Services
+BEN,Franklin Resources,stock,Financials
+FCX,Freeport-McMoRan,stock,Materials
+GRMN,Garmin,stock,Consumer Discretionary
+IT,Gartner,stock,Information Technology
+GE,GE Aerospace,stock,Industrials
+GEHC,GE HealthCare,stock,Health Care
+GEV,GE Vernova,stock,Industrials
+GEN,Gen Digital,stock,Information Technology
+GNRC,Generac,stock,Industrials
+GD,General Dynamics,stock,Industrials
+GIS,General Mills,stock,Consumer Staples
+GM,General Motors,stock,Consumer Discretionary
+GPC,Genuine Parts Company,stock,Consumer Discretionary
+GILD,Gilead Sciences,stock,Health Care
+GPN,Global Payments,stock,Financials
+GL,Globe Life,stock,Financials
+GDDY,GoDaddy,stock,Information Technology
+GS,Goldman Sachs,stock,Financials
+HAL,Halliburton,stock,Energy
+HIG,Hartford (The),stock,Financials
+HAS,Hasbro,stock,Consumer Discretionary
+HCA,HCA Healthcare,stock,Health Care
+DOC,Healthpeak Properties,stock,Real Estate
+HSIC,Henry Schein,stock,Health Care
+HSY,Hershey Company (The),stock,Consumer Staples
+HPE,Hewlett Packard Enterprise,stock,Information Technology
+HLT,Hilton Worldwide,stock,Consumer Discretionary
+HD,Home Depot (The),stock,Consumer Discretionary
+HONA,Honeywell Aerospace,stock,Industrials
+HON,Honeywell Technologies,stock,Industrials
+HRL,Hormel Foods,stock,Consumer Staples
+HST,Host Hotels & Resorts,stock,Real Estate
+HWM,Howmet Aerospace,stock,Industrials
+HPQ,HP Inc.,stock,Information Technology
+HUBB,Hubbell Incorporated,stock,Industrials
+HUM,Humana,stock,Health Care
+HBAN,Huntington Bancshares,stock,Financials
+HII,Huntington Ingalls Industries,stock,Industrials
+IBM,IBM,stock,Information Technology
+IEX,IDEX Corporation,stock,Industrials
+IDXX,Idexx Laboratories,stock,Health Care
+ITW,Illinois Tool Works,stock,Industrials
+ILMN,"Illumina, Inc.",stock,Health Care
+INCY,Incyte,stock,Health Care
+IR,Ingersoll Rand,stock,Industrials
+PODD,Insulet Corporation,stock,Health Care
+INTC,Intel,stock,Information Technology
+IBKR,Interactive Brokers,stock,Financials
+ICE,Intercontinental Exchange,stock,Financials
+IFF,International Flavors & Fragrances,stock,Materials
+IP,International Paper,stock,Materials
+INTU,Intuit,stock,Information Technology
+ISRG,Intuitive Surgical,stock,Health Care
+IVZ,Invesco,stock,Financials
+INVH,Invitation Homes,stock,Real Estate
+IQV,IQVIA,stock,Health Care
+IRM,Iron Mountain,stock,Real Estate
+JBHT,J.B. Hunt,stock,Industrials
+JBL,Jabil,stock,Information Technology
+JKHY,Jack Henry & Associates,stock,Financials
+J,Jacobs Solutions,stock,Industrials
+JNJ,Johnson & Johnson,stock,Health Care
+JCI,Johnson Controls,stock,Industrials
+JPM,JPMorgan Chase,stock,Financials
+KDP,Keurig Dr Pepper,stock,Consumer Staples
+KEY,KeyCorp,stock,Financials
+KEYS,Keysight Technologies,stock,Information Technology
+KMB,Kimberly-Clark,stock,Consumer Staples
+KIM,Kimco Realty,stock,Real Estate
+KMI,Kinder Morgan,stock,Energy
+KKR,KKR & Co.,stock,Financials
+KLAC,KLA Corporation,stock,Information Technology
+KHC,Kraft Heinz,stock,Consumer Staples
+KR,Kroger,stock,Consumer Staples
+LHX,L3Harris,stock,Industrials
+LH,Labcorp,stock,Health Care
+LRCX,Lam Research,stock,Information Technology
+LVS,Las Vegas Sands,stock,Consumer Discretionary
+LDOS,Leidos,stock,Industrials
+LEN,Lennar,stock,Consumer Discretionary
+LII,Lennox International,stock,Industrials
+LLY,Lilly (Eli),stock,Health Care
+LIN,Linde plc,stock,Materials
+LYV,Live Nation Entertainment,stock,Communication Services
+LMT,Lockheed Martin,stock,Industrials
+L,Loews Corporation,stock,Financials
+LOW,Lowe's,stock,Consumer Discretionary
+LULU,Lululemon Athletica,stock,Consumer Discretionary
+LITE,Lumentum,stock,Information Technology
+LYB,LyondellBasell,stock,Materials
+MTB,M&T Bank,stock,Financials
+MPC,Marathon Petroleum,stock,Energy
+MAR,Marriott International,stock,Consumer Discretionary
+MRSH,Marsh McLennan,stock,Financials
+MLM,Martin Marietta Materials,stock,Materials
+MRVL,Marvell Technology,stock,Information Technology
+MAS,Masco,stock,Industrials
+MA,Mastercard,stock,Financials
+MKC,McCormick & Company,stock,Consumer Staples
+MCD,McDonald's,stock,Consumer Discretionary
+MCK,McKesson,stock,Health Care
+MDT,Medtronic,stock,Health Care
+MRK,Merck & Co.,stock,Health Care
+META,Meta Platforms,stock,Communication Services
+MET,MetLife,stock,Financials
+MTD,Mettler Toledo,stock,Health Care
+MGM,MGM Resorts,stock,Consumer Discretionary
+MCHP,Microchip Technology,stock,Information Technology
+MU,Micron Technology,stock,Information Technology
+MSFT,Microsoft,stock,Information Technology
+MAA,Mid-America Apartment Communities,stock,Real Estate
+MRNA,Moderna,stock,Health Care
+MDLZ,Mondelez International,stock,Consumer Staples
+MPWR,Monolithic Power Systems,stock,Information Technology
+MNST,Monster Beverage,stock,Consumer Staples
+MCO,Moody's Corporation,stock,Financials
+MS,Morgan Stanley,stock,Financials
+MOS,Mosaic Company (The),stock,Materials
+MSI,Motorola Solutions,stock,Information Technology
+MSCI,MSCI,stock,Financials
+NDAQ,"Nasdaq, Inc.",stock,Financials
+NTAP,NetApp,stock,Information Technology
+NFLX,Netflix,stock,Communication Services
+NEM,Newmont,stock,Materials
+NWSA,News Corp (Class A),stock,Communication Services
+NWS,News Corp (Class B),stock,Communication Services
+NEE,NextEra Energy,stock,Utilities
+NKE,"Nike, Inc.",stock,Consumer Discretionary
+NI,NiSource,stock,Utilities
+NDSN,Nordson Corporation,stock,Industrials
+NSC,Norfolk Southern,stock,Industrials
+NTRS,Northern Trust,stock,Financials
+NOC,Northrop Grumman,stock,Industrials
+NCLH,Norwegian Cruise Line Holdings,stock,Consumer Discretionary
+NRG,NRG Energy,stock,Utilities
+NUE,Nucor,stock,Materials
+NVDA,Nvidia,stock,Information Technology
+NVR,"NVR, Inc.",stock,Consumer Discretionary
+NXPI,NXP Semiconductors,stock,Information Technology
+ORLY,O'Reilly Automotive,stock,Consumer Discretionary
+OXY,Occidental Petroleum,stock,Energy
+OKTA,"Okta, Inc.",stock,Information Technology
+ODFL,Old Dominion,stock,Industrials
+OMC,Omnicom Group,stock,Communication Services
+ON,ON Semiconductor,stock,Information Technology
+OKE,Oneok,stock,Energy
+ORCL,Oracle Corporation,stock,Information Technology
+OTIS,Otis Worldwide,stock,Industrials
+PCAR,Paccar,stock,Industrials
+PKG,Packaging Corporation of America,stock,Materials
+PLTR,Palantir Technologies,stock,Information Technology
+PANW,Palo Alto Networks,stock,Information Technology
+PH,Parker Hannifin,stock,Industrials
+PAYX,Paychex,stock,Industrials
+PYPL,PayPal,stock,Financials
+PNR,Pentair,stock,Industrials
+PEP,PepsiCo,stock,Consumer Staples
+PFE,Pfizer,stock,Health Care
+PCG,PG&E Corporation,stock,Utilities
+PM,Philip Morris International,stock,Consumer Staples
+PSX,Phillips 66,stock,Energy
+PNW,Pinnacle West Capital,stock,Utilities
+PNC,PNC Financial Services,stock,Financials
+PPG,PPG Industries,stock,Materials
+PPL,PPL Corporation,stock,Utilities
+PFG,Principal Financial Group,stock,Financials
+PG,Procter & Gamble,stock,Consumer Staples
+PGR,Progressive Corporation,stock,Financials
+PLD,Prologis,stock,Real Estate
+PRU,Prudential Financial,stock,Financials
+PTC,PTC Inc.,stock,Information Technology
+PEG,Public Service Enterprise Group,stock,Utilities
+PSA,Public Storage,stock,Real Estate
+PHM,PulteGroup,stock,Consumer Discretionary
+Q,Qnity Electronics,stock,Information Technology
+QCOM,Qualcomm,stock,Information Technology
+PWR,Quanta Services,stock,Industrials
+DGX,Quest Diagnostics,stock,Health Care
+RL,Ralph Lauren Corporation,stock,Consumer Discretionary
+RJF,Raymond James Financial,stock,Financials
+RDDT,Reddit,stock,Communication Services
+O,Realty Income,stock,Real Estate
+REG,Regency Centers,stock,Real Estate
+REGN,Regeneron Pharmaceuticals,stock,Health Care
+RF,Regions Financial Corporation,stock,Financials
+RSG,Republic Services,stock,Industrials
+RMD,ResMed,stock,Health Care
+RVTY,Revvity,stock,Health Care
+HOOD,Robinhood Markets,stock,Financials
+RKT,Rocket Companies,stock,Financials
+ROK,Rockwell Automation,stock,Industrials
+ROL,"Rollins, Inc.",stock,Industrials
+ROP,Roper Technologies,stock,Information Technology
+ROST,Ross Stores,stock,Consumer Discretionary
+RCL,Royal Caribbean Group,stock,Consumer Discretionary
+RTX,RTX Corporation,stock,Industrials
+SPGI,S&P Global,stock,Financials
+CRM,Salesforce,stock,Information Technology
+SNDK,Sandisk,stock,Information Technology
+SBAC,SBA Communications,stock,Real Estate
+SLB,Schlumberger,stock,Energy
+STX,Seagate Technology,stock,Information Technology
+SRE,Sempra,stock,Utilities
+NOW,ServiceNow,stock,Information Technology
+SN,SharkNinja,stock,Consumer Discretionary
+SHW,Sherwin-Williams,stock,Materials
+SPG,Simon Property Group,stock,Real Estate
+SKYD,Skydance,stock,Communication Services
+SWKS,Skyworks Solutions,stock,Information Technology
+SJM,J.M. Smucker Company (The),stock,Consumer Staples
+SW,Smurfit Westrock,stock,Materials
+SNA,Snap-on,stock,Industrials
+SOLV,Solventum,stock,Health Care
+SO,Southern Company,stock,Utilities
+LUV,Southwest Airlines,stock,Industrials
+SWK,Stanley Black & Decker,stock,Industrials
+SBUX,Starbucks,stock,Consumer Discretionary
+STT,State Street Corporation,stock,Financials
+STLD,Steel Dynamics,stock,Materials
+STE,Steris,stock,Health Care
+SYK,Stryker Corporation,stock,Health Care
+SMCI,Supermicro,stock,Information Technology
+SYF,Synchrony Financial,stock,Financials
+SNPS,Synopsys,stock,Information Technology
+SYY,Sysco,stock,Consumer Staples
+TMUS,T-Mobile US,stock,Communication Services
+TROW,T. Rowe Price,stock,Financials
+TTWO,Take-Two Interactive,stock,Communication Services
+TPR,"Tapestry, Inc.",stock,Consumer Discretionary
+TRGP,Targa Resources,stock,Energy
+TGT,Target Corporation,stock,Consumer Staples
+TEL,TE Connectivity,stock,Information Technology
+TDY,Teledyne Technologies,stock,Information Technology
+TER,Teradyne,stock,Information Technology
+TSLA,"Tesla, Inc.",stock,Consumer Discretionary
+TXN,Texas Instruments,stock,Information Technology
+TPL,Texas Pacific Land Corporation,stock,Energy
+TXT,Textron,stock,Industrials
+TMO,Thermo Fisher Scientific,stock,Health Care
+TJX,TJX Companies,stock,Consumer Discretionary
+TKO,TKO Group Holdings,stock,Communication Services
+TSCO,Tractor Supply,stock,Consumer Discretionary
+TT,Trane Technologies,stock,Industrials
+TDG,TransDigm Group,stock,Industrials
+TRV,Travelers Companies (The),stock,Financials
+TRMB,Trimble Inc.,stock,Information Technology
+TFC,Truist Financial,stock,Financials
+TWLO,Twilio,stock,Information Technology
+TYL,Tyler Technologies,stock,Information Technology
+TSN,Tyson Foods,stock,Consumer Staples
+USB,U.S. Bancorp,stock,Financials
+UBER,Uber,stock,Industrials
+UDR,"UDR, Inc.",stock,Real Estate
+ULTA,Ulta Beauty,stock,Consumer Discretionary
+UNP,Union Pacific Corporation,stock,Industrials
+UAL,United Airlines Holdings,stock,Industrials
+UPS,United Parcel Service,stock,Industrials
+URI,United Rentals,stock,Industrials
+UNH,UnitedHealth Group,stock,Health Care
+UHS,Universal Health Services,stock,Health Care
+VLO,Valero Energy,stock,Energy
+VEEV,Veeva Systems,stock,Health Care
+VTR,Ventas,stock,Real Estate
+VLTO,Veralto,stock,Industrials
+VRSN,Verisign,stock,Information Technology
+VRSK,Verisk Analytics,stock,Industrials
+VZ,Verizon,stock,Communication Services
+VRTX,Vertex Pharmaceuticals,stock,Health Care
+VRT,Vertiv,stock,Industrials
+VTRS,Viatris,stock,Health Care
+VICI,Vici Properties,stock,Real Estate
+V,Visa Inc.,stock,Financials
+VST,Vistra Corp.,stock,Utilities
+VMRK,Vivmark Residential,stock,Real Estate
+VMC,Vulcan Materials Company,stock,Materials
+VYLR,Vylor,stock,Consumer Staples
+WRB,W. R. Berkley Corporation,stock,Financials
+GWW,W. W. Grainger,stock,Industrials
+WAB,Wabtec,stock,Industrials
+WMT,Walmart,stock,Consumer Staples
+DIS,Walt Disney Company (The),stock,Communication Services
+WM,Waste Management,stock,Industrials
+WAT,Waters Corporation,stock,Health Care
+WEC,WEC Energy Group,stock,Utilities
+WFC,Wells Fargo,stock,Financials
+WELL,Welltower,stock,Real Estate
+WST,West Pharmaceutical Services,stock,Health Care
+WDC,Western Digital,stock,Information Technology
+WY,Weyerhaeuser,stock,Real Estate
+WSM,"Williams-Sonoma, Inc.",stock,Consumer Discretionary
+WMB,Williams Companies,stock,Energy
+WTW,Willis Towers Watson,stock,Financials
+WDAY,"Workday, Inc.",stock,Information Technology
+WYNN,Wynn Resorts,stock,Consumer Discretionary
+XEL,Xcel Energy,stock,Utilities
+XYL,Xylem Inc.,stock,Industrials
+YUM,Yum! Brands,stock,Consumer Discretionary
+ZBRA,Zebra Technologies,stock,Information Technology
+ZBH,Zimmer Biomet,stock,Health Care
+ZTS,Zoetis,stock,Health Care
