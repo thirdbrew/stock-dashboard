@@ -34,8 +34,8 @@ def test_sigma_one_day_is_the_five_session_sigma_over_root_five():
 
 
 def test_outside_uses_the_models_two_ranges():
-    assert [R.outside(z) for z in (0.0, 0.99, -0.99)] == [0, 0, 0]
-    assert [R.outside(z) for z in (1.0, -1.5, 1.95)] == [68, 68, 68]
+    assert [R.outside(z) for z in (0.0, 0.86, -0.86)] == [0, 0, 0]
+    assert [R.outside(z) for z in (0.87, -1.5, 1.95)] == [68, 68, 68]
     assert [R.outside(z) for z in (1.96, -3.0)] == [95, 95]
     assert R.outside(None) is None and R.outside(float("inf")) is None
 
@@ -45,7 +45,7 @@ def test_session_z_measures_the_last_session_against_the_range_before_it():
     out = R.session_z(series([100, 101, 100, 102]), forecast=f)
     assert f.seen == [[100.0, 101.0, 100.0]]                 # the forecast never sees the session it judges
     z = math.log(102 / 100) / (0.05 / math.sqrt(5))
-    assert out == {"ret": 0.02, "z": round(z, 6), "outside": 0}
+    assert out == {"ret": 0.02, "z": round(z, 6), "outside": 68}    # z is 0.89
     f = fixed(0.05)
     out = R.session_z(series([100, 101, 100, 102]), back=1, forecast=f)
     assert f.seen == [[100.0, 101.0]]
@@ -83,8 +83,8 @@ def test_z_is_stored_at_full_precision_and_the_flag_follows_the_size_shown():
     assert shown_95["outside"] == 95                                      # 1.957 is shown as 1.96
     below = _move_of_size(1.954)
     assert below["z"] == pytest.approx(1.954, abs=1e-6) and below["outside"] == 68
-    assert _move_of_size(0.997)["outside"] == 68                          # shown as 1.00
-    assert _move_of_size(0.994)["outside"] == 0                           # shown as 0.99
+    assert _move_of_size(0.867)["outside"] == 68                          # shown as 0.87
+    assert _move_of_size(0.864)["outside"] == 0                           # shown as 0.86
     down = _move_of_size(1.957, sign=-1.0)
     assert down["z"] == pytest.approx(-1.957, abs=1e-6) and down["outside"] == 95
     for out in (shown_95, below, down):
@@ -93,7 +93,7 @@ def test_z_is_stored_at_full_precision_and_the_flag_follows_the_size_shown():
 
 def test_the_flag_is_decided_on_the_stored_size_rounded_to_two_decimals():
     sigma = R.sigma_one_day({5: {"sigma": 0.01 * math.sqrt(5)}})
-    for raw_z, stored_z, flag in ((1.9549996, 1.955, 95), (0.9950004, 0.995, 0)):
+    for raw_z, stored_z, flag in ((1.9549996, 1.955, 95), (0.8650004, 0.865, 0)):
         end = 100.0 * math.exp(raw_z * 0.01)
         raw = math.log(end / 100.0) / sigma
         assert round(raw, 7) == raw_z                                     # the raw size, asserted first
@@ -101,7 +101,7 @@ def test_the_flag_is_decided_on_the_stored_size_rounded_to_two_decimals():
         out = _move_of_size(raw_z)
         assert out["z"] == stored_z
         assert out["outside"] == R.outside(round(stored_z, 2)) == flag    # as Python rounds the stored size
-        assert round(stored_z, 2) == (1.96 if flag == 95 else 0.99)
+        assert round(stored_z, 2) == (1.96 if flag == 95 else 0.86)
 
 
 def test_a_tiny_move_prints_as_zero_never_negative_zero():
