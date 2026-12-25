@@ -22,7 +22,7 @@ import pandas as pd
 
 from core.forecast.bands import make_forecast
 
-Z68 = 1.0
+Z68 = 0.87
 Z95 = 1.96
 WINDOW_52W = 252
 SOON_WEEKDAYS = 5

@@ -125,13 +125,13 @@ def test_readme_method_section_matches_the_code():
     method = text.split("## Method", 1)[1].split("## Blocked tickers", 1)[0]
     window = inspect.signature(har_sigma).parameters["window"].default
     min_rows = inspect.signature(har_sigma).parameters["min_rows"].default
-    assert (window, min_rows, W_DAYS, M_DAYS, BASELINE_DAYS, Z68, Z95) == (756, 252, 5, 22, 21, 1.0, 1.96)
+    assert (window, min_rows, W_DAYS, M_DAYS, BASELINE_DAYS, Z68, Z95) == (756, 252, 5, 22, 21, 0.87, 1.96)
     assert HORIZONS == (5, 21) and DM_BAR == 2.0 and MIN_DATES == 45
     assert LOOK_MONTHS_FIRST == (6, 12, 24) and RULE == "dm-1"
     for phrase in ("HAR regression", "squared daily log returns", "last 1 day, the last 5 days and "
                    "the last 22 days", "ordinary least squares with an intercept",
                    "last 756 usable rows", "fewer than 252 usable rows", "trailing 21-session baseline",
-                   "`fallback`", "fewer than 22 closes", "normal and zero-drift", "z = 1.0", "z = 1.96",
+                   "`fallback`", "fewer than 22 closes", "normal and zero-drift", "z = 0.87", "z = 1.96",
                    "interval (Winkler) score", "alpha 0.05", "rounded to 6 decimals",
                    "recomputed from the two public files", "Survivorship", "grading only",
                    "`ungraded_matured`", "no direction and no drift", "no intraday data",
@@ -353,12 +353,12 @@ def test_readme_radar_section_matches_the_code():
     from core.metrics import fair_value, radar as metric
     from panels import radar as panel
     assert (metric.Z68, metric.Z95, metric.WINDOW_52W, metric.SOON_WEEKDAYS,
-            metric.RISE_SESSIONS) == (1.0, 1.96, 252, 5, 5)
+            metric.RISE_SESSIONS) == (0.87, 1.96, 252, 5, 5)
     assert build.RADAR_COMING_DAYS == 14
     section = _radar_section()
     assert panel.NOTE in section
     assert "computes nothing about what prices did afterwards" in section
-    for number in ("1.0", "1.96", "252"):
+    for number in ("0.87", "1.96", "252"):
         assert number in section, number
     for phrase in ("the last session's log return divided by the one-day sigma the model implied "
                    "before that session",

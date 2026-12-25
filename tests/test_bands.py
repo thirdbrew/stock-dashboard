@@ -19,7 +19,7 @@ def _closes(n, seed=0):
 
 def test_band():
     assert band(0.1, 1.0) == pytest.approx((math.exp(-0.1) - 1, math.exp(0.1) - 1))
-    assert (Z68, Z95) == (1.0, 1.96)
+    assert (Z68, Z95) == (0.87, 1.96)
 
 
 def test_long_history_uses_model():

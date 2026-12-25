@@ -160,7 +160,7 @@ model implied before that session. Sigma is the model's standard deviation of th
 model is fitted only on the closes before that session, so its range could not have seen the move.
 The one-day sigma is the 5-session sigma over the square root of five, from the model described
 under Method. The tab shows a move as a signed simple return, its size in times the one-day sigma,
-and where it falls. The 68% and 95% ranges are 1.0 and 1.96 sigmas, and a move is outside a range
+and where it falls. The 68% and 95% ranges are 0.87 and 1.96 sigmas, and a move is outside a range
 when its size, as shown to two decimals, reaches that many sigmas. With too little history the tab
 says "n/a".
 
@@ -497,8 +497,12 @@ What the forecast is, as the code does it (`core/forecast/`):
   band uses the trailing 21-session baseline (the square root of the average squared return over
   the last 21 sessions, scaled to the horizon) and the log row is flagged `fallback`. With fewer
   than 22 closes there is no forecast at all.
-- Bands: normal and zero-drift, symmetric in log space, at z = 1.0 (the 68% band) and z = 1.96
-  (the 95% band). The baseline gets bands in the same way.
+- Bands: normal and zero-drift, symmetric in log space, at z = 0.87 (the 68% band) and z = 1.96
+  (the 95% band). The baseline gets bands in the same way. A normal distribution gives 1.0 for 68%,
+  and that was too wide: in 2019 to 2022, for the 500 most-traded US stocks among those still trading
+  in late 2026, the 5-session band at 1.0 held 74% of the outcomes. 0.87 was chosen on those same
+  years, where it holds 68% at 5 sessions (64% to 73% by year) and 66% at 21 sessions. The 95% band
+  held 95% and is unchanged.
 - Grades: every logged row is graded when its outcome date has closed. A hit is the realized simple
   return landing inside a band. The interval (Winkler) score of the 95% band uses alpha 0.05: the
   band width plus 40 times the distance of a miss. Hits and scores are computed from the realized

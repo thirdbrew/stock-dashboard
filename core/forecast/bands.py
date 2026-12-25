@@ -7,7 +7,7 @@ import pandas as pd
 from core.forecast.har import HORIZONS, baseline_sigma, har_sigma
 from core.metrics.risk import log_returns
 
-Z68 = 1.0
+Z68 = 0.87      # not the normal 1.0, which held 74% instead of 68% (README, Method)
 Z95 = 1.96
 
 

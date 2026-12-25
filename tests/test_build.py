@@ -3354,7 +3354,7 @@ RADAR_EMPTY = {"as_of": None, "tickers": 0, "outside68": 0, "outside95": 0, "mov
 def radar_block(z=None, conditions=(), earnings=None, ex_dividend=None):
     move = None
     if z is not None:
-        outside = 95 if abs(z) >= 1.96 else 68 if abs(z) >= 1.0 else 0
+        outside = 95 if abs(z) >= 1.96 else 68 if abs(z) >= 0.87 else 0
         move = {"ret": round(z / 100, 6), "z": z, "outside": outside}
     return {"move": move, "prev": None, "rise": None, "extreme": None,
             "earnings": None if earnings is None else {"date": earnings, "weekdays": 1,
