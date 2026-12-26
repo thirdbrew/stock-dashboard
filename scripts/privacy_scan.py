@@ -6,23 +6,28 @@ the repo, so nothing forbidden is published with it.
 The patterns file holds one regex per line; blank lines and lines starting with '#' are skipped.
 Each pattern is applied exactly as written: case-sensitive unless it starts with (?i). Patterns
 are numbered by their order among the pattern lines (the first is #1). The report names the place
-and the pattern number only, never the text that matched, so the output itself leaks nothing.
+and the pattern number only, never the text that matched, so the output itself leaks nothing: a
+file whose own path matches a pattern is reported as <file name>.
 
 What is scanned:
   - every tracked file at the tip, line by line, and every tracked file path (a UTF-16 file is
     decoded as UTF-16, and any file with NUL bytes is also scanned with the NULs removed);
   - every commit's author, committer and message, for commits reachable from any ref;
-  - the added lines of every commit reachable from any ref (`git log --all -p`), so a string
-    that was committed and later deleted is still found, reported as `commit <sha> <path>`.
-    `--all` includes refs/stash, so stashed commits are covered. Every added line is scanned
-    whatever the file is called (quoted, non-ASCII or spaced names); if a diff header cannot be
-    parsed the lines are still scanned and the path is reported as <unknown path>.
-Paths are printed ASCII-escaped.
+  - the added lines of every commit reachable from any ref (`git log --all -p -m`), so a string
+    that was committed and later deleted is still found, reported as `commit <sha> <path>`. A
+    merge commit is compared with each of its parents. `--all` includes refs/stash, so the newest
+    stash is covered, but not the older ones. Every added line is scanned whatever the file is
+    called (quoted, non-ASCII or spaced names); if a diff header cannot be parsed the lines are
+    still scanned and the path is reported as <unknown path>;
+  - the path of every file added by a commit reachable from any ref, so the name of a file that
+    was later removed or renamed is still found, reported as `commit <sha> <file name>`.
+Paths are printed ASCII-escaped. Git settings that would hide a part of the history are overridden.
 What is NOT scanned: annotated tag messages, untracked or ignored files, and the removed lines
 of a diff (they were added, and so scanned, by an earlier commit).
 
 Exit codes: 0 clean, 1 at least one hit, 2 the scan could not run (patterns file missing,
-unreadable, bad regex, or holding no patterns at all; not a git repository).
+unreadable, bad regex, or holding no patterns at all; not a git repository; or git could not
+read the whole history).
 """
 
 import argparse
@@ -46,9 +51,15 @@ def load_patterns(path: Path) -> list[tuple[int, re.Pattern]]:
     return out
 
 
+# set for every git call, so that a setting of this machine cannot leave out merge commits or the
+# first commit, or put other text between the parts that are read here
+_SETTINGS = ("core.quotepath=on", "log.showRoot=true", "log.diffMerges=separate",
+             "log.showSignature=false")
+
+
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(repo), "-c", "core.quotepath=on", *args],
-                          capture_output=True)
+    settings = [x for setting in _SETTINGS for x in ("-c", setting)]
+    return subprocess.run(["git", "-C", str(repo), *settings, *args], capture_output=True)
 
 
 def _decode(raw: bytes) -> list[str]:
@@ -72,24 +83,28 @@ def scan_files(repo: Path, patterns) -> list[str]:
             continue
         for n, rx in patterns:
             if rx.search(name):
-                hits.append(f"{_show(name)}:0 pattern #{n}")
+                hits.append(f"{FILE_NAME}:0 pattern #{n}")
         path = repo / name
         if not path.is_file():
             continue
-        seen = set()
-        for text in _decode(path.read_bytes()):
+        try:
+            raw = path.read_bytes()
+        except OSError:                  # its text would name the file
+            raise RuntimeError("a tracked file cannot be read") from None
+        label, seen = _label(name, patterns), set()
+        for text in _decode(raw):
             for lineno, line in enumerate(text.splitlines(), 1):
                 for n, rx in patterns:
                     if (lineno, n) not in seen and rx.search(line):
                         seen.add((lineno, n))
-                        hits.append(f"{_show(name)}:{lineno} pattern #{n}")
+                        hits.append(f"{label}:{lineno} pattern #{n}")
     return hits
 
 
 def scan_commits(repo: Path, patterns) -> list[str]:
     log = _git(repo, "log", "--all", "--format=%H%n%an <%ae>%n%cn <%ce>%n%B%x00")
-    if log.returncode != 0:          # no commits yet
-        return []
+    if log.returncode != 0:          # a repository without commits exits 0
+        raise RuntimeError("git could not read the history")
     hits = []
     for record in log.stdout.decode("utf-8", errors="replace").split("\0"):
         record = record.strip("\n")
@@ -104,11 +119,36 @@ def scan_commits(repo: Path, patterns) -> list[str]:
 
 def scan_history(repo: Path, patterns) -> list[str]:
     """The added lines of every commit reachable from any ref."""
+    # -m: without it git prints no diff at all for a merge commit, and a stash is one too
     log = _git(repo, "log", "--all", "--no-color", "--no-ext-diff", "--no-renames", "--text",
-               "-p", "-U0", "--format=%x01%H")
-    if log.returncode != 0:          # no commits yet
-        return []
+               "-p", "-m", "-U0", "--format=%x01%H")
+    if log.returncode != 0:          # a repository without commits exits 0
+        raise RuntimeError("git could not read the history")
     return _scan_diff(log.stdout, patterns)
+
+
+def scan_history_names(repo: Path, patterns) -> list[str]:
+    """The paths of the files added by every commit reachable from any ref (-c: a merge commit
+    counts only the files that none of its parents has)."""
+    log = _git(repo, "log", "--all", "-c", "--no-renames", "--diff-filter=A", "--raw", "-z",
+               "--format=%x01%H")
+    if log.returncode != 0:          # a repository without commits exits 0
+        raise RuntimeError("git could not read the history")
+    hits = []
+    sha = ""
+    items = iter(log.stdout.decode("utf-8", errors="replace").split("\0"))
+    for item in items:
+        item = item.removeprefix("\n")      # git puts a newline before a commit's first file
+        if item.startswith("\x01"):
+            sha = item[1:13]
+        elif item.startswith(":"):          # modes and hashes; the next item is the path, whatever it holds
+            name = next(items, "")
+            for n, rx in patterns:
+                if rx.search(name):
+                    hits.append(f"commit {sha} {FILE_NAME} pattern #{n}")
+        elif item:
+            raise RuntimeError("git's list of the files in the history could not be understood")
+    return hits
 
 
 _SIMPLE_ESCAPES = {ord("a"): 7, ord("b"): 8, ord("f"): 12, ord("n"): 10, ord("r"): 13,
@@ -156,10 +196,16 @@ def _header_path(field: bytes) -> str | None:
 
 
 UNKNOWN_PATH = "<unknown path>"
+FILE_NAME = "<file name>"
 
 
 def _show(text: str) -> str:
     return text.encode("ascii", "backslashreplace").decode("ascii")
+
+
+def _label(path: str, patterns) -> str:
+    """The path as the report may print it: not at all when a pattern matches it."""
+    return FILE_NAME if any(rx.search(path) for _n, rx in patterns) else _show(path)
 
 
 def _scan_diff(diff: bytes, patterns) -> list[str]:
@@ -185,7 +231,7 @@ def _scan_diff(diff: bytes, patterns) -> list[str]:
                 for n, rx in patterns:
                     if (sha, path, n) not in seen and rx.search(text):
                         seen.add((sha, path, n))
-                        hits.append(f"commit {sha} {_show(path)} pattern #{n}")
+                        hits.append(f"commit {sha} {_label(path, patterns)} pattern #{n}")
     return hits
 
 
@@ -209,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
     repo = Path(args.repo)
     try:
         hits = (scan_files(repo, patterns) + scan_commits(repo, patterns)
-                + scan_history(repo, patterns))
+                + scan_history(repo, patterns) + scan_history_names(repo, patterns))
     except RuntimeError as e:
         print(f"privacy scan: {e}")
         return 2
