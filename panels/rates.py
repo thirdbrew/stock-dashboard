@@ -41,8 +41,11 @@ FED_TEXT = ("Fed decision days are those of the calendar file within each ticker
 NO_FED = "No Fed decision day falls inside the history loaded for the chosen tickers."
 NO_CALENDAR = "The calendar of Fed decision days could not be read."
 
-# The calendar's past Fed days reach the script as index.calendar.past: rows with a date (ISO text)
-# and a kind, "FOMC" for a Fed decision (core/events/calendar.py, PAST_KINDS).
+# The calendar's Fed days reach the script in two lists of rows with a date (ISO text) and a kind,
+# "FOMC" for a Fed decision: index.calendar.past ends the day before the build, and
+# index.calendar.events starts on the day of the build (core/events/calendar.py). A build on the
+# evening of a decision holds that day's return, so the script reads both. A day still to come
+# matches no return.
 _SCRIPT = r"""
   var NOTE = __NOTE__;
   var BETA_TEXT = __BETA_TEXT__;
@@ -62,11 +65,11 @@ _SCRIPT = r"""
     var c = index && index.calendar;
     return !!c && typeof c === "object" && !Array.isArray(c) && Array.isArray(c.past);
   }
-  // the past Fed decision days of the page's calendar, as a set of ISO dates
+  // the Fed decision days of the page's calendar, past and listed ahead, as a set of ISO dates
   function fedDays() {
-    var past = calendarReadable() ? index.calendar.past : [];
+    var cal = calendarReadable() ? index.calendar : { past: [] };
     var days = {}, count = 0;
-    past.forEach(function (e) {
+    cal.past.concat(Array.isArray(cal.events) ? cal.events : []).forEach(function (e) {
       if (e && typeof e === "object" && e.kind === "FOMC" && isDate(e.date) &&
           !Object.prototype.hasOwnProperty.call(days, e.date)) {
         days[e.date] = true;

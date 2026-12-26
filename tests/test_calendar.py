@@ -283,6 +283,33 @@ def test_warning_ignores_holiday_rows_and_empty():
         assert msg == "No calendar dates are listed yet." and msg.isascii()
 
 
+YEAR_END = [row(date(2027, 11, 17), "FOMC"), row(date(2027, 12, 3), "NFP"), row(date(2027, 12, 10), "CPI")]
+
+
+def test_warning_when_every_kind_runs_out():
+    assert horizon_warning(YEAR_END, date(2027, 11, 20)) is not None
+
+
+@pytest.mark.parametrize("today,fed", [
+    (date(2027, 11, 20), [date(2028, 1, 26)]),                      # one Fed date of the next year
+    (date(2028, 3, 1), [date(2028, 3, 15), date(2028, 12, 13)]),    # only the Fed's new dates typed
+])
+def test_warning_is_not_hidden_by_a_kind_that_reaches_further(today, fed):
+    """The Fed lists its dates further ahead than the Bureau of Labor Statistics, and they do not
+    stand in for the CPI and jobs-report dates."""
+    msg = horizon_warning(YEAR_END + [row(d, "FOMC") for d in fed], today)
+    assert msg is not None
+    assert "through 2027-12-03" in msg and "some later dates are not shown yet" in msg
+    assert msg.isascii() and "\n" not in msg
+
+
+def test_warning_counts_from_the_kind_that_ends_first():
+    rows = YEAR_END + [row(date(2028, 1, 26), "FOMC")]
+    first_end = date(2027, 12, 3)
+    assert horizon_warning(rows, first_end - timedelta(days=60)) is None
+    assert horizon_warning(rows, first_end - timedelta(days=59)) is not None
+
+
 # ---- sessions ahead and past decision days -------------------------------
 
 def test_sessions_after_skips_weekends_and_holidays():

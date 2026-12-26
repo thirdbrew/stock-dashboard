@@ -131,18 +131,21 @@ _SCRIPT = r"""
   if (SD.none(body, items)) { return; }
   line(body, NOTE, "caption");
 
-  // a ticker is stale when its own last-session date is a text that differs from the page's date: its
-  // prices were not refreshed. An item with no date of its own, or a page with none, is not stale.
+  // a ticker is stale when its own last-session date is a text older than the page's date: its prices were
+  // not refreshed. A newer one (added to a page opened before the last close, or refreshed on a night the
+  // benchmark was not) is not stale; its row only says its date. An item with no date of its own, or a
+  // page with none, is neither.
   var pageDate = index && typeof index.as_of === "string" && index.as_of ? index.as_of : null;
-  function isStale(it) {
+  function hasOtherDate(it) {
     return pageDate !== null && typeof it.as_of === "string" && it.as_of !== pageDate;
   }
+  function isStale(it) { return hasOtherDate(it) && it.as_of < pageDate; }
 
   // 1. the chosen tickers' last session against their own range
   body.appendChild(SD.el("h3", "Your tickers"));
   var rows = items.map(function (it) {
     var b = SD.block(it, "radar"), m = b && b.move, s = m ? signed(m.ret) : null;
-    var name = SD.text(it.ticker) + (isStale(it) ? " (as of " + SD.text(it.as_of) + ")" : "");
+    var name = SD.text(it.ticker) + (hasOtherDate(it) ? " (as of " + SD.text(it.as_of) + ")" : "");
     if (!s || !isNum(m.z)) { return [name, "n/a", "n/a", "n/a"]; }
     var range = Object.prototype.hasOwnProperty.call(RANGE_TEXT, String(m.outside))
       ? RANGE_TEXT[String(m.outside)] : "n/a";

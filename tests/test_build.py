@@ -961,6 +961,78 @@ def test_every_real_universe_name_passes_the_word_test(tmp_path):
     assert check_public_output(out, root, set(), {}, names=names) == []
 
 
+# ---- the guard and days to cover (two decimals in FINRA's own file, so a chance match) ------
+
+def build_with_days_to_cover(tmp_path, days):
+    """A public build in which AAA has the given days to cover and a bear value of 3.1683 a share."""
+    cache = make_cache(tmp_path)
+    rec = stock_record()
+    rec.update(bear=dval(3.1683), base=dval(6.0419), bull=dval(9.3377))
+    write_json(cache / "fundamentals" / "AAA.json", rec)
+    fake = Fake(world())
+    rows = [r for r in si_rows() if r["symbol"] != "AAA"] + [si_row("AAA", days)]
+    fake.short_interest = lambda today: (rows, date(2026, 11, 13))
+    return go(tmp_path, cache=cache, fake=fake)
+
+
+def test_days_to_cover_equal_to_a_price_level_in_cents_do_not_stop_the_build(tmp_path, capsys):
+    code, out, _, _ = build_with_days_to_cover(tmp_path, 3.17)
+    assert code == 0, capsys.readouterr().out
+    assert load(out / "data" / "tickers" / "AAA.json")["panels"]["positioning"]["dtc"] == 3.17
+
+
+@pytest.mark.parametrize("days", [3.16, 3.18])
+def test_days_to_cover_a_cent_beside_a_price_level_build_cleanly(tmp_path, days):
+    code, out, _, _ = build_with_days_to_cover(tmp_path, days)
+    assert code == 0
+    assert load(out / "data" / "tickers" / "AAA.json")["panels"]["positioning"]["dtc"] == days
+
+
+def test_only_the_tickers_own_days_to_cover_are_left_out_of_the_price_level_test(copy_of_site):
+    out, root = copy_of_site
+    path = out / "data" / "tickers" / "AAA.json"
+    item = load(path)
+    item["panels"]["positioning"]["dtc"] = 3.17
+    path.write_text(json.dumps(item), encoding="utf-8")
+    levels = {"AAA": [3.1683]}
+    assert check_public_output(out, root, BLOCKED, levels, days_to_cover={"AAA": 3.17}) == []
+    # without FINRA's figure, with another one, or with only another ticker's, the number is a price level
+    for own in (None, {}, {"AAA": None}, {"AAA": 3.18}, {"BBB": 3.17}):
+        msgs = check_public_output(out, root, BLOCKED, levels, days_to_cover=own)
+        assert msgs == ["data/tickers/AAA.json: has a number equal to a price level"], own
+    plant(path, note=3.17)                                       # the same number in another place
+    msgs = check_public_output(out, root, BLOCKED, levels, days_to_cover={"AAA": 3.17})
+    assert msgs == ["data/tickers/AAA.json: has a number equal to a price level"]
+
+
+@pytest.mark.parametrize("bad", [None, 5, {"dtc": 3.17}, {"symbol": ["AAA"], "dtc": 3.17}],
+                         ids=["null", "a number", "no symbol", "a list for a symbol"])
+def test_a_broken_row_of_the_cached_short_interest_file_does_not_stop_the_build(tmp_path, bad):
+    """FINRA cannot be reached and the cached file has a row that is no row: the panels that read it
+    fail by themselves, ticker by ticker, and the rest of the site is published."""
+    def down(today):
+        raise RuntimeError("no answer")
+
+    cache = make_cache(tmp_path)
+    write_json(cache / "short_interest.json", {"rows": [bad, *si_rows()], "settlement": "2026-11-13"})
+    fake = Fake(world())
+    fake.short_interest = down
+    code, out, _, _ = go(tmp_path, cache=cache, fake=fake)
+    assert code == 0
+    item = load(out / "data" / "tickers" / "AAA.json")
+    assert item["ok"] is True and item["panels"]["bands"] is not None
+    assert build_mod._finra_days_to_cover({"rows": [bad, si_row("AAA", 9.99)]}, ["AAA"]) == {"AAA": 9.99}
+
+
+def test_finras_days_to_cover_are_looked_up_as_the_positioning_panel_does():
+    rows = [si_row("AAA", 3.17), si_row("AAA", 9.99), si_row("CCC.B", 4.25), si_row("DDD-B", 5.75)]
+    si = {"rows": rows, "settlement": "2026-11-13"}
+    assert build_mod._finra_days_to_cover(si, ["AAA", "BBB", "CCC-B", "DDD.B"]) == {
+        "AAA": 3.17, "BBB": None, "CCC-B": 4.25, "DDD.B": 5.75}
+    for missing in (None, {"rows": None}, {"rows": []}):
+        assert build_mod._finra_days_to_cover(missing, ["AAA"]) == {"AAA": None}
+
+
 # ---- failures and edge cases of a build ------------------------------------------------
 
 def test_failed_fetch_keeps_last_good(tmp_path):
@@ -1236,6 +1308,38 @@ def test_a_stale_night_gives_refreshed_tickers_no_row(tmp_path):
         assert load(out / "data" / "tickers" / f"{ticker}.json")["as_of"] == d1.isoformat(), ticker
     assert load(out / "data" / "tickers" / "SPY.json")["as_of"] == d0.isoformat()
     assert _forecast_bytes(root) == before                # no row for d1, and no other change
+
+
+def test_a_benchmark_without_tonights_close_leaves_the_same_warning(tmp_path):
+    """The source answers for the benchmark, but its history still ends one session before the other
+    tickers' does. No ticker gets a row for the new session, so the page has to say so."""
+    d0, d1 = FRI, date(2026, 12, 7)                       # the benchmark's last session, and the next one
+    code, out, root, _ = go(tmp_path)                     # the first night: everything fresh, as of d0
+    assert code == 0
+    before = _forecast_bytes(root)
+    evening = datetime(2026, 12, 7, 22, 15, tzinfo=NY)
+    late = {**world(end=d1), "SPY": world(end=d0)["SPY"]}
+    code, _, _, _ = go(tmp_path, clock=SeqClock(evening), fake=Fake(late), root=root,
+                       cache=tmp_path / "cache", out=out)
+    assert code == 0
+    index = load(out / "data" / "index.json")
+    assert index["as_of"] == d0.isoformat()
+    assert load(out / "data" / "tickers" / "AAA.json")["as_of"] == d1.isoformat()
+    assert _forecast_bytes(root) == before                # no row for d1
+    assert index["warnings"].count(build_mod.BENCHMARK_STALE_WARNING) == 1
+
+
+def test_an_evening_without_a_newer_close_for_any_ticker_leaves_no_warning(tmp_path):
+    """The same evening when no ticker has a newer close, as on a market holiday: nothing is missing."""
+    code, out, root, _ = go(tmp_path)
+    assert code == 0
+    before = _forecast_bytes(root)
+    evening = datetime(2026, 12, 7, 22, 15, tzinfo=NY)
+    code, _, _, _ = go(tmp_path, clock=SeqClock(evening), fake=Fake(world(end=FRI)), root=root,
+                       cache=tmp_path / "cache", out=out)
+    assert code == 0
+    assert load(out / "data" / "index.json")["warnings"] == []
+    assert _forecast_bytes(root) == before
 
 
 def test_stale_ticker_files_removed_and_blocked_on_second_build(tmp_path):
@@ -3166,6 +3270,7 @@ def write_fixture_site(path) -> Path:
 
 
 def test_fixture_site_is_complete(tmp_path):
+    log_before = _forecast_bytes(REPO)                  # empty until the first nightly run commits a log
     out = write_fixture_site(tmp_path / "out")
     assert (out / "index.html").is_file() and (out / "data" / "tickers" / "BBB.json").is_file()
     a = load(out / "data" / "tickers" / "AAA.json")["returns"]
@@ -3179,7 +3284,7 @@ def test_fixture_site_is_complete(tmp_path):
     # session on or before 2026-12-04 (session 134), session 126 does not: six brackets
     assert len(chart["brackets"]) == 6 and chart["brackets"][0]["date"] == "2026-06-01"
     assert chart["typical_earnings_move"]["count"] == 8
-    assert not (REPO / "forecasts").exists()
+    assert _forecast_bytes(REPO) == log_before
 
 
 # ---- the guard on escaped forms --------------------------------------------------------

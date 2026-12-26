@@ -107,11 +107,11 @@ def _event(d: date, kind: str, label: str, source: str = "") -> dict:
     return {"date": d.isoformat(), "kind": kind, "label": label, "source": source}
 
 
-def short_interest_dates(year: int, month: int) -> list[dict]:
+def short_interest_dates(year: int, month: int, hol=frozenset()) -> list[dict]:
     """One event per settlement date of the month, dated at its publication day."""
     out = []
-    for s in settlement_dates_for_month(year, month):
-        out.append(_event(public_date(s), "SHORT_INTEREST",
+    for s in settlement_dates_for_month(year, month, hol):
+        out.append(_event(public_date(s, hol), "SHORT_INTEREST",
                           f"Short interest published (settlement {s.isoformat()})"))
     return out
 
@@ -147,7 +147,7 @@ def market_events(today: date, rows, days: int = HORIZON_DAYS) -> list[dict]:
     # so start one month early.
     first_month = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
     for y, m in _months(first_month, end):
-        for e in short_interest_dates(y, m):
+        for e in short_interest_dates(y, m, hol):
             if today.isoformat() <= e["date"] <= end.isoformat():
                 events.append(e)
     return _finish(events)
@@ -206,12 +206,19 @@ def ticker_events(fund, today: date) -> list[dict]:
 
 
 def horizon_warning(rows, today: date) -> str | None:
-    """A one-line message for the public page when the typed calendar runs out within 60 days,
-    else None. It says which dates are listed; what to do about it is in docs/HANDOFF.md."""
-    dates = [r["date"] for r in rows if r["kind"] != "HOLIDAY"]
-    last = max(dates) if dates else None
-    if last is not None and last >= today + timedelta(days=HORIZON_DAYS):
-        return None
-    if last is None:
+    """A one-line message for the public page when a kind of typed date runs out within 60 days,
+    else None. Each kind counts on its own, because the agencies publish their dates at different
+    times. It says which dates are listed; what to do about it is in docs/HANDOFF.md."""
+    last: dict[str, date] = {}
+    for r in rows:
+        if r["kind"] != "HOLIDAY":
+            last[r["kind"]] = max(r["date"], last.get(r["kind"], r["date"]))
+    if not last:
         return "No calendar dates are listed yet."
-    return f"Calendar dates are listed through {last.isoformat()}; later dates are not shown yet."
+    end = min(last.values())
+    if end >= today + timedelta(days=HORIZON_DAYS):
+        return None
+    if end < max(last.values()):
+        return (f"Calendar dates are listed in full through {end.isoformat()}; "
+                "some later dates are not shown yet.")
+    return f"Calendar dates are listed through {end.isoformat()}; later dates are not shown yet."

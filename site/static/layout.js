@@ -108,8 +108,8 @@
   // The number the bell shows: over the items that loaded and have a radar block, each named condition
   // counts one, and a move outside the 95% range counts one more. A block that is not shaped as the build
   // writes it (conditions not a list) counts nothing, as does anything else that is not an item.
-  // With the page's as-of date as a second argument, an item whose own as-of date is a text that differs from
-  // it (its prices were not refreshed) counts nothing; without it every loaded item counts.
+  // With the page's as-of date as a second argument, an item whose own as-of date is a text older than it
+  // (its prices were not refreshed) counts nothing; without it every loaded item counts.
   function radarCount(items, asOf) {
     if (!Array.isArray(items)) { return 0; }
     var total = 0;
@@ -117,7 +117,7 @@
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
       if (!isObj(item) || item.ok !== true || !isObj(item.panels) || !isObj(item.panels.radar)) { continue; }
-      if (dated && typeof item.as_of === "string" && item.as_of !== asOf) { continue; }
+      if (dated && typeof item.as_of === "string" && item.as_of < asOf) { continue; }
       var block = item.panels.radar;
       if (!Array.isArray(block.conditions)) { continue; }
       total += block.conditions.length;

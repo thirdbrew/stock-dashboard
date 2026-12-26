@@ -35,6 +35,7 @@ import numpy as np
 import yfinance as yf
 
 from core.blocked import blocked_tickers
+from core.events.calendar import holidays, load_calendar
 from core.metrics import squeeze_radar as sr
 from core.symbols import canonical
 from core.metrics.valuation_lib import (PRIMARY_LISTING_OVERRIDE, STAGE1_YEARS, TERMINAL_G,
@@ -45,6 +46,7 @@ from core.metrics.valuation_lib import (PRIMARY_LISTING_OVERRIDE, STAGE1_YEARS, 
 # tickers the DCF does not apply to (ticker -> reason); empty by default
 NOT_APPLICABLE: dict[str, str] = {}
 
+CALENDAR_FILE = Path(__file__).resolve().parents[2] / "config" / "calendar.csv"
 SI_WARN_PERCENTILE = 90.0   # "top tenth by days to cover": a percentile of 90 or more
 
 V_NA = "No verdict -- DCF does not apply"
@@ -75,10 +77,16 @@ def fetch_short_interest(today=None):
     """(all_rows, settlement_date) from the newest FINRA biweekly file, via the radar's own
     find_latest_file (newest candidate first) and parse_short_interest. Downloads go to the
     radar's default cache folder, <tempdir>/squeeze_radar_cache, so a file is fetched once.
+    The settlement days skip the holidays typed in config/calendar.csv; when that file cannot be
+    read, only weekends are skipped.
     Raises if no file can be had; gather turns that into a missing field."""
     today = today or date.today()
     cache_dir = Path(tempfile.gettempdir()) / "squeeze_radar_cache"
-    path, tried = sr.find_latest_file(today, cache_dir)
+    try:
+        hol = holidays(load_calendar(CALENDAR_FILE))
+    except Exception:
+        hol = set()
+    path, tried = sr.find_latest_file(today, cache_dir, hol=hol)
     if path is None:
         raise RuntimeError("no FINRA file could be downloaded; dates tried: "
                            + ", ".join(d.strftime("%Y%m%d") for d in tried))
@@ -110,7 +118,7 @@ def gather(ticker, use_short_interest=True, _si_cache=None, *, history=True, tic
                   short_interest=dict(enabled=bool(use_short_interest), rows=None,
                                       settlement=None, error=None),
                   errors=errors, fund_ticker=fund_tk, fx=1.0, fin_ccy=None,
-                  shares=None, shares_all=None, info_read=False)
+                  shares=None, shares_all=None, info_read=False, quote_type=None)
 
     # price + 2y history (trend)
     price_tk = None
@@ -131,6 +139,7 @@ def gather(ticker, use_short_interest=True, _si_cache=None, *, history=True, tic
         try:
             tf = price_tk if (fund_tk == t and price_tk is not None) else make_ticker(fund_tk)
             info = tf.info
+            inputs["quote_type"] = info.get("quoteType")
             if fund_tk == t:            # another listing's counts are not this ticker's
                 inputs["shares"] = share_count(info.get("sharesOutstanding"))
                 inputs["shares_all"], inputs["info_read"] = shares_outstanding(info, tf)[0], True
@@ -141,6 +150,11 @@ def gather(ticker, use_short_interest=True, _si_cache=None, *, history=True, tic
             cf, fin = tf.cashflow, tf.financials
             cf_usd = cf * fx if fx != 1.0 else cf
             fin_usd = fin * fx if fx != 1.0 else fin
+            if fx != 1.0 and info.get("totalRevenue"):      # in the reporting currency as well
+                try:
+                    info = dict(info, totalRevenue=float(info["totalRevenue"]) * fx)
+                except (TypeError, ValueError):
+                    pass            # no number: only the method for cyclicals reads it, and raises
             base, bull, bear, meta = dcf_range_auto(cf_usd, fin_usd, info, ticker=tf)
             inputs.update(base=base, bull=bull, bear=bear, meta=meta)
         except Exception as e:

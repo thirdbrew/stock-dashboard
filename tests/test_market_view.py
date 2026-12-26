@@ -190,6 +190,50 @@ PURE = (Path(__file__).resolve().parent / "market_pure.js").read_text(encoding="
 VIEWS = (Path(__file__).resolve().parent / "market_views.js").read_text(encoding="utf-8")
 
 
+SORTED = r"""
+"use strict";
+globalThis.window = globalThis;
+require("vm").runInThisContext(require("fs").readFileSync(process.argv[2], "utf8"));
+var M = window.MarketData, key = process.argv[3], rows = JSON.parse(process.argv[4]);
+console.log(JSON.stringify([false, true].map(function (down) {
+  return M.sortRows(rows, { key: key, down: down }).map(function (r) { return M.cellText(key, r); });
+})));
+"""
+
+
+def column(tmp_path, key, values):
+    """One text column of the Screener's table as the page writes it, sorted A to Z and Z to A."""
+    (tmp_path / "sorted.js").write_text(SORTED, encoding="utf-8")
+    rows = [{"ticker": f"T{i}", "kind": "stock", key: v} for i, v in enumerate(values)]
+    r = subprocess.run([NODE, str(tmp_path / "sorted.js"), str(DATA), key, json.dumps(rows)],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+@needs_node
+@pytest.mark.parametrize("key, values, last", [
+    ("name", ["Zebra Works", None, "Orchard Co", "Alpha Co", "Inlet Fund"], "n/a"),
+    ("group", ["Utilities", "Energy", None, "Materials", "World funds", "Financials"], "Sector not known"),
+])
+def test_a_text_column_is_sorted_with_the_empty_ones_last(tmp_path, key, values, last):
+    words = sorted(v for v in values if v)
+    assert column(tmp_path, key, values) == [words + [last], words[::-1] + [last]]
+
+
+@needs_node
+def test_names_are_sorted_a_to_z_whatever_their_capitals(tmp_path):
+    words = ["Alpha Co", "iShelf Bond Fund", "iShelf Gold Fund", "Orchard Co", "Quill Co", "QVX Labs", "Zebra Works"]
+    assert column(tmp_path, "name", sorted(words)) == [words, words[::-1]]
+
+
+@needs_node
+def test_sectors_are_sorted_by_the_short_names_the_table_shows(tmp_path):
+    words = ["Energy", "Industrials", "Materials", "Real estate", "Technology", "Utilities"]
+    stored = ["Energy", "Industrials", "Information Technology", "Materials", "Real Estate", "Utilities"]
+    assert column(tmp_path, "group", stored) == [words, words[::-1]]
+
+
 @needs_node
 def test_the_pure_script(tmp_path):
     (tmp_path / "pure.js").write_text(PURE, encoding="utf-8")

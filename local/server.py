@@ -24,7 +24,7 @@ import re
 import sys
 import threading
 from collections.abc import Callable, Sequence
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import uvicorn
@@ -60,11 +60,22 @@ _SAME_ORIGIN = ("same-origin", "none")
 
 # ---------------------------------------------------------------- the private folder
 
+def _same_folder(a: Path, b: Path) -> bool:
+    """Whether two resolved paths name one folder. The disk is asked too: where it ignores letter
+    case, a resolved path still has the case it was typed in. A folder that is not there can only
+    be compared by its path."""
+    try:
+        return a == b or a.samefile(b)
+    except OSError:
+        return False
+
+
 def _check_apart(private_dir: Path, repo_root: Path) -> None:
     """ValueError when the two folders are the same, or one holds the other (paths resolved
     first), so nothing private can sit where git would see it."""
     private, repo = Path(private_dir).resolve(), Path(repo_root).resolve()
-    if private == repo or repo in private.parents or private in repo.parents:
+    if (any(_same_folder(p, repo) for p in (private, *private.parents))
+            or any(_same_folder(p, private) for p in repo.parents)):
         raise ValueError("the private folder must be outside the repository and must not "
                          "contain it")
 
@@ -159,8 +170,9 @@ class _SameOriginOnly:
 
 
 class _Session:
-    """The build's Shared inputs, prepared once per New York day and per side of the 16:30 mark
-    (the two moments at which the set of completed sessions can change), and the locks.
+    """The build's Shared inputs, prepared once per New York day, per side of the 16:30 mark and
+    per UTC day (the moments at which the set of completed sessions can change; a coin's day ends
+    at midnight UTC), and the locks.
 
     `lock` guards every field below, the dictionaries `shared.closes` and `shared.forecasts`, and
     each computing step (`current`, `ticker_payload`, `index_payload`, `row_of`, the calendar);
@@ -214,7 +226,8 @@ def create_app(cache_dir: Path, private_dir: Path | None, fetchers: Fetchers = F
         the lock held). None when SPY closes are unavailable; that is tried again next time."""
         started = now()
         ny = started.astimezone(NY)
-        key = (ny.date(), (ny.hour, ny.minute) >= SESSION_DONE)
+        key = (ny.date(), (ny.hour, ny.minute) >= SESSION_DONE,
+               started.astimezone(timezone.utc).date())
         if session.key != key or session.shared is None:
             notes: list[str] = []
             try:

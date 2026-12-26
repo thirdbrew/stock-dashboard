@@ -39,6 +39,10 @@ HISTORY_DAYS = 1827  # five years of calendar days
 # the source serves report dates in pages of 25, so 25 is still one request and covers the chart's
 # five years
 EARNINGS_LIMIT = 25
+# the information page's words for a fund. A fund reports no earnings and no statements, so for one
+# that is not in the universe, and is therefore fetched as a stock, having none is not a failure (when
+# the source's answer has no rows at all, the library's statement table looks like a failed request)
+FUND_TYPES = ("ETF", "MUTUALFUND")
 EXTRA_KEYS = ("dividends_12m", "expense_ratio_pct", "total_assets", "shares", "shares_all", "next_earnings",
               "ex_dividend", "last_split") + HISTORY_KEYS
 
@@ -64,6 +68,11 @@ def _iso(x) -> str | None:
 
 
 def _naive_index(s: pd.Series) -> pd.Series:
+    """The library's dividend or split series without its time zone. When the price-history request
+    failed the library raises nothing and gives an empty series that has no dates for an index (a
+    ticker that never paid or split has an empty date index), so that one raises here."""
+    if s.empty and not isinstance(s.index, pd.DatetimeIndex):
+        raise ValueError("no answer to the price-history request")
     s = s.dropna()
     idx = pd.DatetimeIndex(s.index)
     if idx.tz is not None:
@@ -71,7 +80,7 @@ def _naive_index(s: pd.Series) -> pd.Series:
     return pd.Series(s.to_numpy(), index=idx.normalize())
 
 
-def _extra(tk, kind: str, today: dt.date, errors: dict) -> dict:
+def _extra(tk, kind: str, today: dt.date, errors: dict, fund: bool) -> dict:
     extra = dict.fromkeys(EXTRA_KEYS)
 
     try:
@@ -122,7 +131,7 @@ def _extra(tk, kind: str, today: dt.date, errors: dict) -> dict:
     except Exception as e:
         errors["splits"] = _err(e)
 
-    if kind == "etf":
+    if fund:
         extra["earnings_dates"] = []
     else:
         try:
@@ -161,18 +170,21 @@ def fetch_fundamentals(ticker: str, kind: str, ticker_factory=yf.Ticker) -> dict
     today = dt.date.today()
     errors: dict = {}
     record = {"ticker": t, "kind": kind, "fetched": today.isoformat()}
+    fund = kind == "etf"
     if kind != "etf":
         # a fundamentals record holds no price or history, so none is fetched
         inputs = fair_value.gather(t, use_short_interest=False, history=False,
                                    ticker_factory=ticker_factory)
-        errors.update(inputs.get("errors") or {})
         record.update({k: inputs.get(k) for k in STOCK_KEYS})
+        fund = inputs.get("quote_type") in FUND_TYPES
+        if not fund:            # gather's errors are about the valuation, which a fund does not have
+            errors.update(inputs.get("errors") or {})
     try:
         tk = ticker_factory(t)
     except Exception as e:
         tk = None
         errors["ticker"] = _err(e)
-    extra = _extra(tk, kind, today, errors) if tk is not None else dict.fromkeys(EXTRA_KEYS)
+    extra = _extra(tk, kind, today, errors, fund) if tk is not None else dict.fromkeys(EXTRA_KEYS)
     if tk is not None and kind != "etf":
         extra.update(_shares(tk, inputs, errors))
     record["errors"] = errors

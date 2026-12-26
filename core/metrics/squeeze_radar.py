@@ -48,45 +48,48 @@ HEADER_LINES = [
 
 # ---------------------------------------------------------------- dates
 
-def _is_weekday(d: date) -> bool:
-    return d.weekday() < 5
+# hol: the market holidays, as a set of dates; without it only weekends are skipped
+
+def _is_business_day(d: date, hol) -> bool:
+    return d.weekday() < 5 and d not in hol
 
 
-def _last_business_day_on_or_before(d: date) -> date:
-    while not _is_weekday(d):
+def _last_business_day_on_or_before(d: date, hol) -> date:
+    while not _is_business_day(d, hol):
         d -= timedelta(days=1)
     return d
 
 
-def settlement_dates_for_month(year: int, month: int) -> list[date]:
-    """The two settlement dates of a month, holidays ignored.
+def settlement_dates_for_month(year: int, month: int, hol=frozenset()) -> list[date]:
+    """The two settlement dates of a month.
 
-    Mid-month: the 15th, or the weekday before it when the 15th is a weekend.
-    Month-end: the last weekday of the month.
+    Mid-month: the 15th, or the business day before it when the 15th is not one.
+    Month-end: the last business day of the month.
     """
-    mid = _last_business_day_on_or_before(date(year, month, 15))
+    mid = _last_business_day_on_or_before(date(year, month, 15), hol)
     if month == 12:
         last = date(year, 12, 31)
     else:
         last = date(year, month + 1, 1) - timedelta(days=1)
-    return [mid, _last_business_day_on_or_before(last)]
+    return [mid, _last_business_day_on_or_before(last, hol)]
 
 
-def add_business_days(d: date, n: int) -> date:
-    """Move forward n weekdays (weekends skipped, holidays ignored)."""
+def add_business_days(d: date, n: int, hol=frozenset()) -> date:
+    """Move forward n business days."""
     while n > 0:
         d += timedelta(days=1)
-        if _is_weekday(d):
+        if _is_business_day(d, hol):
             n -= 1
     return d
 
 
-def public_date(settlement: date) -> date:
+def public_date(settlement: date, hol=frozenset()) -> date:
     """First day the file is public: seventh business day after settlement."""
-    return add_business_days(settlement, PUBLISH_LAG_BUSINESS_DAYS)
+    return add_business_days(settlement, PUBLISH_LAG_BUSINESS_DAYS, hol)
 
 
-def settlement_candidates(today: date, limit: int = MAX_ATTEMPTS) -> list[date]:
+def settlement_candidates(today: date, limit: int = MAX_ATTEMPTS,
+                          hol=frozenset()) -> list[date]:
     """Settlement dates to try, newest first.
 
     Skips any candidate whose publication date is still in the future.
@@ -94,8 +97,8 @@ def settlement_candidates(today: date, limit: int = MAX_ATTEMPTS) -> list[date]:
     found: list[date] = []
     y, m = today.year, today.month
     for _ in range(12):  # twelve months back is far more than enough
-        for d in sorted(settlement_dates_for_month(y, m), reverse=True):
-            if d <= today and public_date(d) <= today:
+        for d in sorted(settlement_dates_for_month(y, m, hol), reverse=True):
+            if d <= today and public_date(d, hol) <= today:
                 found.append(d)
         m -= 1
         if m == 0:
@@ -274,11 +277,11 @@ def get_file_for_date(d: date, cache_dir: Path, fetch=real_fetch) -> Path | None
     return target
 
 
-def find_latest_file(today: date, cache_dir: Path, fetch=real_fetch,
-                     sleep=time.sleep) -> tuple[Path | None, list[date]]:
+def find_latest_file(today: date, cache_dir: Path, fetch=real_fetch, sleep=time.sleep,
+                     hol=frozenset()) -> tuple[Path | None, list[date]]:
     """Try candidates newest first. Returns (path or None, dates tried)."""
     tried: list[date] = []
-    for d in settlement_candidates(today, MAX_ATTEMPTS):
+    for d in settlement_candidates(today, MAX_ATTEMPTS, hol):
         cached = cache_path(cache_dir, d)
         will_download = not (cached.is_file() and cached.stat().st_size > 0)
         if will_download and tried:

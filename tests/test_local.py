@@ -20,6 +20,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import build as build_mod
+import weekly
 from build import Fetchers
 from core.data.cache import write_json
 from core.data import fundamentals as fnd
@@ -244,6 +245,62 @@ def test_after_the_close_today_counts(tmp_path):
     assert body["price"] == float(WORLD["ZZQQ"].iloc[-1])
 
 
+COIN = _series(33, pd.date_range("2025-01-01", "2026-12-31"))       # a bar for every day
+RUNNING = 1.0                                       # the price of a coin's day that is not over
+
+
+class CoinRec(Rec):
+    """Rec with a made-up coin, ZZC-USD (and ZZC-EUR). A coin's day ends at midnight UTC, so its
+    last bar is the one of the clock's UTC day and is still moving."""
+
+    def __init__(self, clock):
+        super().__init__()
+        self.clock = clock
+
+    def closes(self, ticker):
+        if not ticker.startswith("ZZC-"):
+            return super().closes(ticker)
+        self.closes_calls.append(ticker)
+        s = COIN.loc[:pd.Timestamp(self.clock().astimezone(ZoneInfo("UTC")).date())].copy()
+        s.iloc[-1] = RUNNING
+        return s
+
+
+@pytest.mark.parametrize("clock,as_of", [
+    (datetime(2026, 12, 8, 11, 0, tzinfo=NY), "2026-12-07"),
+    (datetime(2026, 12, 8, 17, 0, tzinfo=NY), "2026-12-07"),        # the exchange is closed
+    (datetime(2026, 12, 8, 18, 59, tzinfo=NY), "2026-12-07"),
+    (datetime(2026, 12, 8, 19, 0, tzinfo=NY), "2026-12-08"),        # midnight UTC in winter
+    (datetime(2026, 12, 8, 23, 59, tzinfo=NY), "2026-12-08"),
+    (datetime(2026, 7, 7, 19, 59, tzinfo=NY), "2026-07-06"),
+    (datetime(2026, 7, 7, 20, 0, tzinfo=NY), "2026-07-07"),         # and in summer
+], ids=lambda x: x if isinstance(x, str) else f"{x:%b-%H%M}")
+def test_a_coins_day_counts_once_it_is_over(tmp_path, clock, as_of):
+    e = Env(tmp_path, rec=CoinRec(lambda: clock), clock=lambda: clock)
+    body = ticker(e.client, "ZZC-USD").json()
+    assert (body["as_of"], body["price"]) == (as_of, float(COIN.loc[as_of]))
+    assert body["return_dates"][-1] == as_of
+    assert pd.read_csv(e.cache / "ZZC-USD.csv")["date"].iloc[-1] == as_of
+
+
+@pytest.mark.parametrize("coin", ["ZZC-USD", "ZZC-EUR"])
+def test_a_coin_opened_before_its_day_is_over_is_loaded_again_after_it(tmp_path, coin):
+    clock = Clock(datetime(2026, 12, 8, 17, 0, tzinfo=NY))
+    e = Env(tmp_path, rec=CoinRec(clock), clock=clock)
+    before = ticker(e.client, coin).json()
+    clock.advance(2 * 3600)
+    after = ticker(e.client, coin).json()
+    assert RUNNING not in (before["price"], after["price"])
+    assert (before["as_of"], after["as_of"]) == ("2026-12-07", "2026-12-08")
+
+
+def test_a_share_class_is_not_taken_for_a_coin(tmp_path):
+    late = Env(tmp_path, clock=lambda: datetime(2026, 12, 8, 17, 0, tzinfo=NY))
+    body = ticker(late.client, "zz.b").json()
+    assert body["as_of"] == "2026-12-08"
+    assert body["price"] == float(WORLD["ZZ-B"].iloc[-1])
+
+
 def test_panel_blocks_carry_price_levels_locally(client):
     body = ticker(client, "AAA").json()
     assert body["panels"]["compare"]["local"]["price"] == body["price"]
@@ -420,6 +477,96 @@ def test_a_record_for_another_ticker_is_not_cached(tmp_path):
     e = Env(tmp_path, rec=Rec(fund_record=record("AAA")))
     assert ticker(e.client, "zzqq").status_code == 200
     assert e.files(e.cache / "fundamentals") == []
+
+
+class FundPage:
+    """The price library's object for a made-up fund: four dividends in the last year, empty
+    statements and no earnings dates."""
+    info = {"quoteType": "ETF", "totalAssets": 5e9, "netExpenseRatio": 0.1}
+    cashflow = financials = balance_sheet = pd.DataFrame()
+    calendar = {}
+    splits = pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+
+    def __init__(self, symbol):
+        days = [pd.Timestamp(date.today() - timedelta(days=n)) for n in (300, 210, 120, 30)]
+        self.dividends = pd.Series([0.5] * 4, index=pd.DatetimeIndex(days))
+
+    def get_earnings_dates(self, limit):
+        return None
+
+
+class NoAnswerPage(FundPage):
+    """The same fund when the source answers a request for statements with an empty list instead of
+    a list of empty rows: the library then hands on tables without date columns, as it does when a
+    request failed."""
+    cashflow = financials = balance_sheet = pd.DataFrame()
+
+
+class UnreadPage(FundPage):
+    """The same, but the information page could not be read: the library gives an empty one."""
+    info = {}
+
+
+def page_env(tmp_path, page, **kwargs):
+    """An Env whose fundamentals are the project's own fetch from the made-up `page`."""
+    rec = Rec()
+
+    def fund(t, kind):
+        rec.fund_calls.append((t, kind))
+        return fnd.fetch_fundamentals(t, kind, ticker_factory=page)
+
+    rec.fund = fund
+    return Env(tmp_path, rec=rec, **kwargs)
+
+
+def test_a_listed_fund_shows_its_yield(tmp_path):
+    body = ticker(page_env(tmp_path, FundPage).client, "ETF1").json()
+    assert body["kind"] == "etf"
+    assert body["panels"]["compare"]["yield"] == pytest.approx(2.0 / body["price"])
+
+
+@pytest.mark.parametrize("page", [FundPage, NoAnswerPage])
+def test_a_fund_outside_the_list_shows_its_yield_and_is_fetched_once(tmp_path, page):
+    clock = Clock()
+    e = page_env(tmp_path, page, clock=clock)
+    body = ticker(e.client, "ZZQQ").json()
+    assert body["panels"]["compare"]["yield"] == pytest.approx(2.0 / body["price"])
+    assert len(load_fundamentals("ZZQQ", e.cache)["extra"]["ex_dividends"]) == 4
+    clock.advance(61)
+    ticker(e.client, "ZZQQ")
+    assert e.rec.fund_calls == [("ZZQQ", "stock")]
+
+
+def test_a_record_the_weekly_job_saved_for_a_fund_outside_the_list_is_shown(tmp_path):
+    e = page_env(tmp_path, FundPage)
+    code = weekly.main(["--cache", str(e.cache), "--tickers", "ZZQQ",
+                        "--universe", str(e.root / "config" / "universe.csv")],
+                       fetch=e.rec.fund, refresh=lambda *a, **k: True, sleep=lambda s: None, env={})
+    assert code == 0
+    body = ticker(e.client, "ZZQQ").json()
+    assert body["panels"]["compare"]["yield"] == pytest.approx(2.0 / body["price"])
+    assert e.rec.fund_calls == [("ZZQQ", "stock")]            # the weekly job's own fetch
+
+
+def test_a_stock_with_no_answer_for_its_statements_is_not_cached(tmp_path):
+    class Page(NoAnswerPage):
+        info = {"quoteType": "EQUITY"}
+
+    e = page_env(tmp_path, Page)
+    assert ticker(e.client, "ZZQQ").json()["ok"] is True
+    assert e.files(e.cache / "fundamentals") == []
+
+
+def test_no_statements_and_no_earnings_dates_from_an_unread_page_are_not_cached(tmp_path):
+    """Nothing says that this is a fund, so it may be a stock whose requests failed: caching it
+    would leave the stock without its fair value for good."""
+    clock = Clock()
+    e = page_env(tmp_path, UnreadPage, clock=clock)
+    assert ticker(e.client, "ZZQQ").json()["ok"] is True
+    assert e.files(e.cache / "fundamentals") == []
+    clock.advance(61)
+    ticker(e.client, "ZZQQ")
+    assert len(e.rec.fund_calls) == 2
 
 
 # ---- the host and the headers ------------------------------------------------------------
@@ -814,6 +961,34 @@ def test_private_dir_refusal_applies_to_create_app_root_too(tmp_path):
     with pytest.raises(ValueError):
         create_app(tmp_path / "cache", tmp_path, Rec().fetchers(), lambda: TUE, root=root,
                    fetch_fund=Rec().fund)
+
+
+@pytest.fixture
+def cased_repo(tmp_path):
+    """A repository in Code/, on a disk where code/ is the same folder (a Mac's usual disk)."""
+    repo = tmp_path / "Code" / "repo"
+    (repo / "mine").mkdir(parents=True)
+    if not (tmp_path / "code").exists():
+        pytest.skip("this disk tells upper and lower case apart")
+    return repo
+
+
+@pytest.mark.parametrize("private, repo", [
+    ("code/repo/mine", "Code/repo"), ("code/repo", "Code/repo"), ("code", "Code/repo"),
+    ("Code/repo/mine", "code/repo")])
+def test_private_dir_refused_when_a_path_is_typed_in_another_letter_case(
+        cased_repo, tmp_path, private, repo):
+    with pytest.raises(ValueError, match="outside the repository"):
+        load_private(tmp_path / private, tmp_path / repo)
+
+
+def test_letter_case_leaves_the_other_private_dirs_as_they_were(cased_repo, tmp_path):
+    with pytest.raises(ValueError, match="outside the repository"):
+        load_private(cased_repo / "mine", cased_repo)
+    beside = make_private(tmp_path / "Code")
+    for typed in (beside, tmp_path / "code" / "private"):
+        blocked, panels = load_private(typed, cased_repo)
+        assert blocked == {"ZZBLK"} and [p.id for p in panels] == ["private_demo"]
 
 
 def test_private_dir_that_does_not_exist_refused(tmp_path):

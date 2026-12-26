@@ -59,14 +59,15 @@ CAPEX_KEY_CANDIDATES = ["Capital Expenditure", "Capital Expenditures"]
 
 
 def fx_rate(from_ccy, to_ccy, ticker_factory=None):
+    """The price of one unit of from_ccy in to_ccy; 1.0 when there is nothing to convert. Raises
+    when the rate cannot be had: a rate of 1 in its place would be a wrong value, not a missing one."""
     if from_ccy == to_ccy or not from_ccy or not to_ccy:
         return 1.0
-    try:
-        make_ticker = ticker_factory or yf.Ticker
-        px = make_ticker(f"{from_ccy}{to_ccy}=X").history(period="5d")["Close"].dropna()
-        return float(px.iloc[-1]) if len(px) else 1.0
-    except Exception:
-        return 1.0
+    make_ticker = ticker_factory or yf.Ticker
+    px = make_ticker(f"{from_ccy}{to_ccy}=X").history(period="5d")["Close"].dropna()
+    if not len(px):
+        raise ValueError(f"no exchange rate from {from_ccy} to {to_ccy}")
+    return float(px.iloc[-1])
 
 
 def get_fcf_history(cf):
@@ -460,12 +461,20 @@ def implied_growth(price, fcf_base, discount, shares, lo=-0.50, hi=1.00, tol=1e-
     return 0.5 * (a + b)
 
 
+def _same_years(a, b):
+    """Two statement rows cut to the fiscal years both have, newest first. Each statement has its
+    own list of years, so pairing by position could take the figures of two different ones."""
+    years = a.index.intersection(b.index).sort_values(ascending=False)
+    return a.loc[years], b.loc[years]
+
+
 def roic_check(t, discount_rate, fx=1.0):
     try:
         fin, bs = t.financials, t.balance_sheet
-        ebit = float(fin.loc["EBIT"].iloc[0]) * fx
-        tax_rate = min(max(float(fin.loc["Tax Rate For Calcs"].iloc[0]), 0.0), 0.40)
-        invested_capital = float(bs.loc["Invested Capital"].iloc[0]) * fx
+        ebits, capitals = _same_years(fin.loc["EBIT"], bs.loc["Invested Capital"])
+        ebit = float(ebits.iloc[0]) * fx
+        tax_rate = min(max(float(fin.loc["Tax Rate For Calcs"].loc[ebits.index[0]]), 0.0), 0.40)
+        invested_capital = float(capitals.iloc[0]) * fx
         if invested_capital <= 0:
             return None
         roic = ebit * (1 - tax_rate) / invested_capital
@@ -485,7 +494,11 @@ def _safe(series_or_none, i):
 
 
 def _ratio(num_series, den_series, i):
-    """Safe num/den at row i: None if either value is missing or denominator is 0."""
+    """Safe num/den in the i-th newest year both rows have: None if either value is missing or
+    denominator is 0."""
+    if num_series is None or den_series is None:
+        return None
+    num_series, den_series = _same_years(num_series, den_series)
     num, den = _safe(num_series, i), _safe(den_series, i)
     if num is None or den is None or den == 0:
         return None
@@ -504,7 +517,7 @@ def piotroski_score(t):
 
     pts, maxpts, detail = 0, 0, {}
 
-    def test(name, cur, prev, better_if_higher=True, cur_only=False):
+    def test(name, cur, prev, better_if_higher=True, cur_only=False, tie_passes=False):
         nonlocal pts, maxpts
         if cur is None or (not cur_only and prev is None):
             detail[name] = "n/a"
@@ -514,6 +527,7 @@ def piotroski_score(t):
             passed = cur > 0
         else:
             passed = (cur > prev) if better_if_higher else (cur < prev)
+            passed = passed or (tie_passes and cur == prev)
         pts += int(passed)
         detail[name] = "pass" if passed else "fail"
 
@@ -528,7 +542,9 @@ def piotroski_score(t):
     ocf0 = _safe(ocf, 0) if ocf is not None else None
     test("Operating cash flow positive", ocf0, None, cur_only=True)
 
-    ni0 = _safe(net_income, 0) if net_income is not None else None
+    if ocf is not None and net_income is not None:
+        ocf, net_income = _same_years(ocf, net_income)
+    ocf0, ni0 = _safe(ocf, 0), _safe(net_income, 0)
     if ocf0 is not None and ni0 is not None:
         maxpts += 1
         passed = ocf0 > ni0
@@ -547,7 +563,10 @@ def piotroski_score(t):
 
     shares_key = next((k for k in ["Ordinary Shares Number", "Share Issued"] if k in bs.index), None)
     shares = bs.loc[shares_key] if shares_key else None
-    test("No new share dilution", _safe(shares, 0), _safe(shares, 1), better_if_higher=False)
+    # the point is for issuing no shares, so an unchanged count earns it; a count that is not
+    # positive is an error of the source and is skipped
+    test("No new share dilution", share_count(_safe(shares, 0)), share_count(_safe(shares, 1)),
+         better_if_higher=False, tie_passes=True)
 
     rev = fin.loc["Total Revenue"] if "Total Revenue" in fin.index else None
     gp = fin.loc["Gross Profit"] if "Gross Profit" in fin.index else None
@@ -561,17 +580,22 @@ def piotroski_score(t):
 def leverage_check(t):
     try:
         fin, bs = t.financials, t.balance_sheet
-        total_debt = float(bs.loc["Total Debt"].iloc[0]) if "Total Debt" in bs.index else None
-        equity = float(bs.loc["Stockholders Equity"].iloc[0]) if "Stockholders Equity" in bs.index else None
-        ebit = float(fin.loc["EBIT"].iloc[0]) if "EBIT" in fin.index else None
-        interest = float(fin.loc["Interest Expense"].iloc[0]) if "Interest Expense" in fin.index else None
+        total_debt = _safe(bs.loc["Total Debt"], 0) if "Total Debt" in bs.index else None
+        equity = _safe(bs.loc["Stockholders Equity"], 0) if "Stockholders Equity" in bs.index else None
+        ebit = _safe(fin.loc["EBIT"], 0) if "EBIT" in fin.index else None
+        interest = _safe(fin.loc["Interest Expense"], 0) if "Interest Expense" in fin.index else None
         de = total_debt / equity if total_debt is not None and equity else None
         coverage = ebit / abs(interest) if ebit is not None and interest else None
         flags = []
-        if de is not None and de > 2.0:
+        if total_debt and equity is not None and equity <= 0:
+            # debt / equity is negative or undefined here, so it can never be above 2
+            flags.append("debt with zero or negative equity")
+        elif de is not None and de > 2.0:
             flags.append(f"D/E {de:.1f} elevated (>2.0)")
         if coverage is not None and coverage < 3.0:
             flags.append(f"interest coverage {coverage:.1f}x thin (<3x)")
+        if de is None and coverage is None and not flags:
+            return None     # nothing could be checked, which is not the same as no flag
         return dict(de=de, coverage=coverage, flags=flags)
     except Exception:
         return None

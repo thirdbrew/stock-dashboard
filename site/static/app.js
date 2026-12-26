@@ -26,7 +26,8 @@
   var THEME_CHOICES = [["dark", "Dark"], ["light", "Light"]];
   var DEFAULT_THEME = "dark";
   var state = { tickers: [], panels: [], focus: null, range: DEFAULT_RANGE, compare: false, markers: [], brackets: true, tab: null, theme: DEFAULT_THEME };
-  var itemCache = Object.create(null);  // each ticker mapped to the promise of its ticker file, per page load
+  var itemCache = Object.create(null);  // each ticker mapped to the promise of its ticker file, per page load; a failed file is not kept
+  var failedItems = Object.create(null); // each ticker whose last file failed mapped to what is drawn for it until a good file comes
   var drawCount = 0;
   var drawn = false;                    // true once a draw has finished, so there are ticker files to draw again
   var chartItems = [];                  // the ticker files of the last draw, kept for chart redraws
@@ -360,15 +361,25 @@
     return { ticker: ticker, name: ticker, ok: false, panels: {} };
   }
 
+  // A good file is kept. A failed one is not: the next change to the tickers or panels asks for it again. The page
+  // does not wait for that second answer; it draws the failed file and draws once more when a good one comes.
   function loadTicker(ticker) {
     if (!(ticker in itemCache)) {
       itemCache[ticker] = fetchJson("data/tickers/" + encodeURIComponent(ticker) + ".json").then(
         function (item) {
           return item && item.ticker === ticker && item.mode === index.mode ? item : failedItem(ticker);
         },
-        function () { return failedItem(ticker); });
+        function () { return failedItem(ticker); }).then(function (item) {
+          if (item.ok !== true) {
+            delete itemCache[ticker];
+            failedItems[ticker] = item;
+          } else if (ticker in failedItems) {
+            delete failedItems[ticker];
+            if (state.tickers.indexOf(ticker) >= 0) { drawFiles(); }
+          }
+          return item;
+        });
     }
-    return itemCache[ticker];
   }
 
   function emptyBox(body) {
@@ -673,13 +684,19 @@
     renderBell(items);
   }
 
-  function refresh() {
-    save();
+  // draws the chosen tickers from the files already asked for
+  function drawFiles() {
     drawCount += 1;
     var mine = drawCount;
-    Promise.all(state.tickers.map(loadTicker)).then(function (items) {
+    Promise.all(state.tickers.map(function (t) { return failedItems[t] || itemCache[t]; })).then(function (items) {
       if (mine === drawCount) { draw(items); }
     });
+  }
+
+  function refresh() {
+    save();
+    state.tickers.forEach(loadTicker);
+    drawFiles();
   }
 
   // ---- controls

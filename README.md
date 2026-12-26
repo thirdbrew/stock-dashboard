@@ -24,7 +24,7 @@ already fixed, before any forecast has been logged. The log itself is only ever 
 will not write a forecast once the next session could have opened.
 
 Before a page is published, the build searches every text file for price levels, blocked tickers and
-advice wording, and a single hit stops it. The 1,450 tests run offline on made-up data.
+advice wording, and a single hit stops it. The 1,601 tests run offline on made-up data.
 
 It is written in Python (pandas, NumPy), with FastAPI for local mode and plain JavaScript with Chart.js
 for the page. GitHub Actions is set up to run the two jobs.
@@ -272,7 +272,7 @@ absolute daily return. The Fed decision days are the days marked as Fed decision
 calendar file, those that fall within each ticker's loaded history (up to five years). A ticker
 with no Fed decision day in its dates says so on its line, and a ticker whose file holds no
 returns has no line. When the calendar could not be read the tab says "The calendar of Fed
-decision days could not be read."; when the calendar holds no past Fed decision day, or no chosen
+decision days could not be read."; when the calendar holds no Fed decision day, or no chosen
 ticker has returns, it says "No Fed decision day falls inside the history loaded for the chosen
 tickers."
 
@@ -373,11 +373,11 @@ the theme switch stay; adding a ticker and the bell lead to My tickers.
 
 The data. Both views draw from one file, `data/market.json`, which every build writes from the
 ticker files that are ok and as fresh as the build. It is fetched at the first visit of either view,
-once. A name whose prices could not be refreshed is left out and named on the page. Every figure is
-the one the tabs of My tickers show. The one figure made for this file is the weight of a stock: its
-share, in percent, of the summed company value of the stocks on the list. The public file holds no
-price and no company value; in local mode it also holds both. The local server has no list-wide
-figures, so there the two views show the line the Radar tab uses for that case.
+once. A name whose latest prices are not from the build's session is left out and named on the page.
+Every figure is the one the tabs of My tickers show. The one figure made for this file is the weight
+of a stock: its share, in percent, of the summed company value of the stocks on the list. The public
+file holds no price and no company value; in local mode it also holds both. The local server has no
+list-wide figures, so there the two views show the line the Radar tab uses for that case.
 
 Market, from the top. A switch between 1 session, 5 sessions, 1 month, 3 months and 12 months (1, 5,
 21, 63 and 252 sessions) governs everything below it.
@@ -567,7 +567,7 @@ list never silently comes out empty.
 
     python -m pytest -q
 
-All tests run offline on made-up data. In December 2026 there were 1,450 of them.
+All tests run offline on made-up data. In December 2026 there were 1,601 of them.
 
 ## License
 
