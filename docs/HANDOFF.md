@@ -98,8 +98,9 @@ been switched on, so the list goes on at item 4.
     its 48-month look and cannot pass before then. The rule must not change after the first forecast row is written, because
     changing it then moves the goalposts. The README's bar section states the rule and its
     limits, and the tests tie that text to the code.
-30. After the first deployment, put the page address in the README and in the repository's About
-    box, and rewrite the README's paragraph that begins with "Status".
+30. After the first deployment, put the page address in the README, in place of the sentence "The
+    page address is added here after the first deployment.", and in the repository's About box, and
+    rewrite the README's paragraph that begins with "Status".
 31. GitHub disables scheduled workflows in a public repository after 60 days without repository
     activity. The nightly commits count as activity, but if the job ever stops committing,
     re-enable the schedule in the Actions tab.
@@ -138,11 +139,11 @@ been switched on, so the list goes on at item 4.
     the list of coming sessions would count holidays as sessions, so the rows need extending
     before then.
 41. When the page lists "benchmark prices were not refreshed", the price source failed for the
-    benchmark that night and the cached history was used. The site's "as of" date did not
-    advance, and tickers whose own prices did refresh got no forecast row for the new session,
-    so the forecast log has no row for that date. The next successful night continues by itself
-    and nothing needs repair. If it happens on several nights running, look at the nightly job's
-    output.
+    benchmark that night and the cached history was used, or it answered without the new close
+    that other tickers already had. The site's "as of" date did not advance, and tickers whose
+    own prices did refresh got no forecast row for the new session, so the forecast log has no
+    row for that date. The next successful night continues by itself and nothing needs repair. If
+    it happens on several nights running, look at the nightly job's output.
 42. When a file of the page's shell is added or renamed (the page, a script, the stylesheet, the
     manifest or one of the two icons the manifest names), update `SHELL` in `site/root/sw.js` and
     raise the number in `CACHE`. Raising the number removes the old copies kept on installed
@@ -191,7 +192,7 @@ been switched on, so the list goes on at item 4.
     per build, beside the benchmark and the bitcoin measure; it is also a row of the fund list,
     so when that load fails the fund's own row fetches it again (`_closes_of` in `build.py`).
     In local mode a failed load is not tried again until the session renews, at the next New
-    York day or the 16:30 mark.
+    York day, the 16:30 mark or midnight UTC.
 49. The bitcoin measure and the list of crypto funds are the constants `CRYPTO_PROXY` and
     `CRYPTO_FUNDS` in `panels/__init__.py`, re-exported by `build.py`. The funds are also rows of
     `ETFS` in `core/data/universe.py` and of `config/universe.csv`, so a fund added to or removed
@@ -211,7 +212,7 @@ been switched on, so the list goes on at item 4.
     the fund list, so its own row fetches it again (`_closes_of` in `build.py`), and if that fails
     too its row is missing from the funds table. The measure is loaded once per build, beside the
     benchmark and the rates measure. In local mode a failed load is not tried again until the
-    session renews, at the next New York day or the 16:30 mark.
+    session renews, at the next New York day, the 16:30 mark or midnight UTC.
 51. The list-wide table `data/market.json` is written by every build from the ticker files and
     answered empty by the local server. Its columns are `MARKET_FIELDS` in `build.py`; the page
     reads them by name, so a column can be added without touching the page. The output check reads

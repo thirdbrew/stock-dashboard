@@ -176,7 +176,7 @@
       });
     });
     if (data.leftOut.length) {
-      add(card, "p", "caption", "Left out, because their prices were not refreshed: " + data.leftOut.slice(0, 20).join(", ") +
+      add(card, "p", "caption", "Left out, because their latest prices are not from this session: " + data.leftOut.slice(0, 20).join(", ") +
         (data.leftOut.length > 20 ? " and " + (data.leftOut.length - 20) + " more" : "") + ".");
     }
   }

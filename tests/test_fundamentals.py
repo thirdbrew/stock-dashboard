@@ -165,8 +165,8 @@ class RecordingTicker:
         return {"financialCurrency": "USD"}
 
     cashflow = financials = balance_sheet = pd.DataFrame()
-    dividends = pd.Series(dtype=float)
-    splits = pd.Series(dtype=float)
+    dividends = pd.Series(dtype=float, index=pd.DatetimeIndex([]))    # as the library answers "none"
+    splits = pd.Series(dtype=float, index=pd.DatetimeIndex([]))
     calendar = {}
 
 

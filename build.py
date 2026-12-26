@@ -57,7 +57,7 @@ from core.forecast.har import HORIZONS
 from core.forecast.scorecard import RULE, build_scorecard, on_grid
 from core.metrics import fair_value
 from core.metrics.radar import KINDS as RADAR_KINDS
-from core.symbols import canonical
+from core.symbols import canonical, is_coin
 # BENCHMARK, RATES_PROXY and CRYPTO_PROXY are defined in panels (the panels need them and must not
 # import this module); build.BENCHMARK, build.RATES_PROXY and build.CRYPTO_PROXY are the same names.
 from panels import BENCHMARK, CRYPTO_FUNDS, CRYPTO_PROXY, RATES_PROXY  # noqa: F401
@@ -81,6 +81,7 @@ MARKET_FIELDS = ("ticker", "kind", "group", "weight", "d1", "d5", "m1", "m3", "m
 MODEL_RANGE = {fair_value.V_UNDER: "below", fair_value.V_INSIDE: "inside", fair_value.V_OVER: "above"}
 MARKET_BIG = 1e6                 # no figure of the public data/market.json is this large; a company value is
 SESSION_DONE = (16, 30)          # New York hour and minute from which today's bar counts as final
+                                 # (a coin's day ends at midnight UTC instead)
 LOG_LATE_WARNING = "forecast log not written: the run started after the next session's cutoff"
 LOG_REFUSED_WARNING = "forecast log not written: the rows were refused"
 LOG_DAMAGED_WARNING = "forecast log has {n} damaged line(s); they are ignored"
@@ -120,14 +121,17 @@ class Shared:
 
 # ---------------------------------------------------------------- prices and sessions
 
-def completed_sessions(closes: pd.Series, started: datetime) -> pd.Series:
+def completed_sessions(closes: pd.Series, started: datetime, coin: bool = False) -> pd.Series:
     """Drop every bar dated after started's New York date, and the bar dated on that date too
-    unless New York time is 16:30 or later."""
+    unless New York time is 16:30 or later. A coin's bar lasts a whole UTC day, so for a coin
+    every bar from started's UTC date on is dropped."""
     if started.tzinfo is None or started.utcoffset() is None:
         raise ValueError("started must be timezone-aware")
+    day = pd.DatetimeIndex(closes.index).normalize()
+    if coin:
+        return closes[day < pd.Timestamp(started.astimezone(timezone.utc).date())]
     ny = started.astimezone(NY)
     today = pd.Timestamp(ny.date())
-    day = pd.DatetimeIndex(closes.index).normalize()
     keep = day <= today if (ny.hour, ny.minute) >= SESSION_DONE else day < today
     return closes[keep]
 
@@ -138,7 +142,7 @@ def completed_fetchers(fetchers: Fetchers, clock: Callable[[], datetime]) -> Fet
     inner = fetchers.closes
 
     def fetch(ticker: str) -> pd.Series:
-        return completed_sessions(inner(ticker), clock())
+        return completed_sessions(inner(ticker), clock(), is_coin(ticker))
 
     return replace(fetchers, closes=fetch)
 
@@ -150,7 +154,7 @@ def load_series_checked(ticker: str, cache_dir: Path, fetchers: Fetchers, mode: 
     closes, fresh = load_closes(ticker, cache_dir, fetchers.closes)
     if closes is None or len(closes) == 0:
         return None, fresh
-    closes = completed_sessions(closes, started)
+    closes = completed_sessions(closes, started, is_coin(ticker))
     return (closes if len(closes) else None), fresh
 
 
@@ -799,6 +803,29 @@ def _has_level(obj, levels: Iterable[float]) -> bool:
     return any(not x.is_integer() and round(x, 6) in want for x in _floats(obj))
 
 
+def _finra_days_to_cover(short_interest: dict | None,
+                         tickers: Iterable[str]) -> dict[str, float | None]:
+    """{ticker: its days to cover in FINRA's file, None without a row there}. A ticker is looked up
+    as the Positioning panel does it: as written, then with a dot for a dash, then the other way
+    round, and the first row of a symbol counts. A row that is no row is passed over: this runs for
+    the whole site at once, so it must not raise where a panel would fail for itself."""
+    first: dict[str, float] = {}
+    for r in (short_interest or {}).get("rows") or []:
+        if isinstance(r, dict) and isinstance(r.get("symbol"), str):
+            first.setdefault(r["symbol"], r.get("dtc"))
+    return {t: next((first[s] for s in (t, t.replace("-", "."), t.replace(".", "-")) if s in first),
+                    None) for t in tickers}
+
+
+def _without_days_to_cover(parsed, own: float | None):
+    """A ticker's file without the days to cover of its Positioning block when that number is `own`,
+    the ticker's figure in FINRA's file; otherwise the file as it is."""
+    block = _block_of(parsed, "positioning") if isinstance(parsed, dict) else None
+    if own is None or block is None or block.get("dtc") != own:
+        return parsed
+    return {**parsed, "panels": {**parsed["panels"], "positioning": {**block, "dtc": None}}}
+
+
 def _blocked_pattern(blocked: set[str]) -> re.Pattern | None:
     if not blocked:
         return None
@@ -866,7 +893,8 @@ BLOCKED_NAMED_MESSAGE = "a file names a blocked ticker"     # no file name: the 
 
 
 def check_public_output(out_dir: Path, root: Path, blocked: set[str],
-                        levels: dict[str, list[float]], names: Iterable[str] = ()) -> list[str]:
+                        levels: dict[str, list[float]], names: Iterable[str] = (),
+                        days_to_cover: Mapping[str, float | None] | None = None) -> list[str]:
     """Problems found in every file under out_dir and root/forecasts, as messages naming the file
     and the kind of problem (never the text or number found). [] means clean. A blocked ticker
     found in any number of files gives one message, BLOCKED_NAMED_MESSAGE, which names no file.
@@ -889,6 +917,11 @@ def check_public_output(out_dir: Path, root: Path, blocked: set[str],
     `name` key and is exactly one of them is left out of the word test (a company called "Best
     Buy" is not advice); the same words anywhere else in the file are still found, and a name is
     still subject to every other check.
+
+    `days_to_cover` is each ticker's own figure in FINRA's file. FINRA rounds it to two decimals, so
+    it can equal a low price level in cents by chance. The `dtc` of the ticker's Positioning block is
+    left out of the price-level test when it is exactly that figure; any other number there, and the
+    same number anywhere else in the file, is still found.
     """
     out_dir, root = Path(out_dir), Path(root)
     exempt = frozenset(names)
@@ -937,7 +970,8 @@ def check_public_output(out_dir: Path, root: Path, blocked: set[str],
         if pattern is not None and pattern.search(text):
             names_blocked = True
         if parsed is not None and path.parent == tickers_dir:
-            if _has_level(parsed, levels.get(path.stem, [])):
+            own = (days_to_cover or {}).get(path.stem)
+            if _has_level(_without_days_to_cover(parsed, own), levels.get(path.stem, [])):
                 messages.append(f"{rel}: has a number equal to a price level")
         if rel == "data/market.json" and parsed is not None:
             messages += [f"{rel}: {problem}" for problem in _market_problems(parsed, levels)]
@@ -1055,8 +1089,6 @@ def build(mode: str, out_dir: Path, cache_dir: Path, root: Path, clock: Callable
     if shared is None:
         print("SPY closes are unavailable: nothing was built.")
         return 2
-    if not shared.benchmark_fresh:
-        warnings.append(BENCHMARK_STALE_WARNING)
     calendar = calendar_payload(root, today, warnings, last_session=shared.as_of)
     panels = load_panels()
 
@@ -1075,6 +1107,10 @@ def build(mode: str, out_dir: Path, cache_dir: Path, root: Path, clock: Callable
             continue
         if closes is not None:
             loaded[row["ticker"]] = closes
+    # a benchmark fetched without the new session's close is stale too; only a newer close of another
+    # ticker tells that from a day without a session
+    if not shared.benchmark_fresh or any(c.index[-1].date() > shared.as_of for c in loaded.values()):
+        warnings.append(BENCHMARK_STALE_WARNING)
     if mode == "public":
         loaded.update(_closes_for_grading(root, shared, {r["ticker"] for r in rows}, blocked))
         grade_matured(root, loaded, shared.sessions)     # a row graded needs no row of tonight
@@ -1141,7 +1177,9 @@ def build(mode: str, out_dir: Path, cache_dir: Path, root: Path, clock: Callable
         _write_text(staging / "index.html", page)
         if mode == "public":
             problems = check_public_output(staging, root, blocked, levels,
-                                           names={r["name"] for r in rows})
+                                           names={r["name"] for r in rows},
+                                           days_to_cover=_finra_days_to_cover(shared.short_interest,
+                                                                              payloads))
         if not problems:
             _swap(staging, out_dir)
     finally:

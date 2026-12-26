@@ -1,4 +1,7 @@
-"""Cheap checks on the two documents a newcomer reads first."""
+"""Cheap checks on the two documents a newcomer reads first.
+
+The nightly job runs these too, so none of them may want a sentence that stops being true when the
+site goes live."""
 
 import re
 from pathlib import Path
@@ -75,12 +78,10 @@ def test_readme_says_the_blocked_file_is_public():
     assert "repository secret" in text and "private folder" in text
 
 
-def test_handoff_says_what_the_push_did_and_what_is_still_switched_off():
+def test_handoff_says_what_the_push_did():
     text = _flat(HANDOFF)
     assert "created EMPTY (no README, no license and no .gitignore of GitHub's own)" in text
     assert "The code is under the MIT license, in the LICENSE file." in text
-    assert "GitHub Actions is switched off for the repository" in text
-    assert "the first nightly run starts the forecast log" in text
 
 
 def test_the_license_is_mit_and_the_readme_names_what_it_does_not_cover():
@@ -111,8 +112,6 @@ def test_readme_claims_only_what_the_code_keeps():
     assert "Every logged forecast is graded" in text and "Only the forecasts on a fixed grid are scored" in text
     assert "one date in every 5 sessions for the weekly band and one in every 21 for the monthly band" in text
     assert "The verdict is given per horizon" in text
-    assert "The page address is added here after the first deployment." in text
-    assert not re.search(r"https?://(?!127[.]0[.]0[.]1|en[.]wikipedia[.]org/|creativecommons[.]org/)", text)  # no address of the live page
 
 
 def test_readme_method_section_matches_the_code():

@@ -472,11 +472,12 @@
   function firstDown(key) { return has(BY_KEY, key); }
 
   // A new list sorted by one column. Names without the figure come last whichever way it is sorted, and equal
-  // figures stand in the order of their tickers.
+  // figures stand in the order of their tickers. Texts go by the words the table shows, whatever their capitals.
   function sortRows(rows, sort) {
     if (has(BY_KEY, sort.key)) { return rows.slice().sort(byNumber(sort.key, sort.down)); }
+    function words(row) { return typeof row[sort.key] === "string" && row[sort.key] ? cellText(sort.key, row).toLowerCase() : ""; }
     return rows.slice().sort(function (a, b) {
-      var x = typeof a[sort.key] === "string" ? a[sort.key] : "", y = typeof b[sort.key] === "string" ? b[sort.key] : "";
+      var x = words(a), y = words(b);
       if (x === y) { return byTicker(a, b); }
       if (!x || !y) { return x ? -1 : 1; }
       return (x < y ? -1 : 1) * (sort.down ? -1 : 1);

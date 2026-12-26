@@ -3,10 +3,13 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 import yaml
+
+from core.forecast.log import LOG_COLUMNS, append_csv_rows, month_file
 
 ROOT = Path(__file__).resolve().parents[1]
 WF = ROOT / ".github" / "workflows"
@@ -370,6 +373,72 @@ def test_script_output_never_shows_url(script_in_work):
         assert "x-access-token" not in chunk
 
 
+# ---- the test step on the nights after the first ------------------------------------------
+
+@pytest.fixture
+def checkout(tmp_path):
+    """A copy of this repository without a forecast log, as the first nightly run checks it out."""
+    repo = tmp_path / "checkout"
+    shutil.copytree(ROOT, repo, ignore=shutil.ignore_patterns(
+        ".git", ".venv", "venv", "cache", "out", "out.*", "__pycache__", "*.egg-info", "forecasts"))
+    return repo
+
+
+def run_tests(repo, *args):
+    """(exit code, end of the output) of the job's test step in `repo`, limited to `args`."""
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *args],
+                       cwd=repo, capture_output=True, text=True, timeout=300)
+    return r.returncode, r.stdout[-600:]
+
+
+@pytest.mark.parametrize("logged", [False, True], ids=["first_night", "second_night"])
+def test_nightly_tests_pass_before_and_after_the_first_logged_night(checkout, logged):
+    # the job commits forecasts/ after its test step, so every later checkout holds a log
+    if logged:
+        row = dict.fromkeys(LOG_COLUMNS, "0.010000")
+        row.update(date="2026-12-07", ticker="AAA", horizon=5, fallback=0, model_version="har-1")
+        append_csv_rows(month_file(checkout, "log", "2026-12"), LOG_COLUMNS, [row])
+    code, output = run_tests(checkout, "tests/test_build.py", "-k", "fixture_site")
+    assert code == 0, output
+
+
+@pytest.mark.parametrize("address", [False, True], ids=["status_only", "status_and_address"])
+def test_nightly_tests_pass_once_the_readme_names_the_page(checkout, address):
+    # HANDOFF item 30: after the first deployment the README gets a new "Status" paragraph and
+    # the page address (a made-up one here)
+    readme = checkout / "README.md"
+    body = readme.read_text(encoding="utf-8")
+    body = re.sub(r"^\*\*Status.*?\n\n", "**Status.** The page is online.\n\n", body, flags=re.M | re.S)
+    if address:
+        body = body.replace("The page address is added here after the first deployment.",
+                            "The page: https://pages.example/stock-dashboard/")
+    readme.write_text(body, encoding="utf-8", newline="\n")
+    code, output = run_tests(checkout, "tests/test_docs.py")
+    assert code == 0, output
+
+
+PAGE = "The page: https://pages.example/stock-dashboard/"    # a made-up address
+LIVE_EDITS = {                                               # file, what the owner rewords, new text
+    "address_in_status": ("README.md", r"^\*\*Status.*?\n\n", f"**Status.** {PAGE}\n\n"),
+    "address_for_the_sentence": ("README.md", r"^The page address is added here[^\n]*", PAGE),
+    "address_on_its_own_line": ("README.md", r"\Z", f"\n{PAGE}\n"),
+    "actions_switched_on": ("docs/HANDOFF.md", r"^6\. .*?(?=^7\. )",
+                            "6. GitHub Actions is switched on, and the schedules of item 8 run.\n"),
+}
+
+
+@pytest.mark.parametrize("edit", LIVE_EDITS)
+def test_nightly_tests_pass_after_any_one_edit_that_says_the_site_is_live(checkout, edit):
+    # each edit alone, with the other sentences left as they are; one the owner has already made
+    # changes nothing here, so this test cannot stop the job either
+    name, old, new = LIVE_EDITS[edit]
+    path = checkout / name
+    body = re.sub(old, new, path.read_text(encoding="utf-8"), flags=re.M | re.S)
+    path.write_text(body, encoding="utf-8", newline="\n")
+    code, output = run_tests(checkout, "tests/test_docs.py")
+    assert code == 0, output
+
+
 # ---- pinned dependencies ------------------------------------------------------------------
 
 PINNED = {"pandas", "numpy", "scipy", "fastapi", "starlette", "httpx", "uvicorn", "jinja2",
@@ -387,6 +456,15 @@ def test_constraints_file_pins_the_listed_packages_exactly():
         pins[m.group(1).lower()] = m.group(2)
     assert set(pins) == PINNED and len(pins) == len(lines)
     assert not any(ln.lower().startswith("yfinance") for ln in lines)   # the price source stays free
+
+
+def test_no_test_reaches_inside_the_unpinned_price_library():
+    """The nightly job installs the newest yfinance and runs the tests before it logs the
+    forecasts. A test that imports from the inside of the library goes red when a release renames
+    something there, and that night has no rows."""
+    for path in sorted((ROOT / "tests").glob("*.py")):
+        body = path.read_text(encoding="utf-8")
+        assert not re.search(r"^\s*(?:from|import) yfinance\.", body, re.M), path.name
 
 
 def test_every_workflow_installs_with_the_constraints_file():

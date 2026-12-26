@@ -10,13 +10,15 @@ import re
 import shutil
 import subprocess
 import textwrap
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
+from statistics import median
 
 import numpy as np
 import pandas as pd
 import pytest
 
+import test_build as tb
 from core.forecast.bands import make_forecast
 from core.forecast.grader import GRADE_COLUMNS
 from core.forecast.scorecard import build_scorecard
@@ -2471,6 +2473,29 @@ def test_rates_the_median_of_an_odd_and_an_even_number_of_days(rates_out):
     #             all 1, 0.1, 3, 0.5, 2, 4 sorted 0.1, 0.5, 1, 2, 3, 4, median (1 + 2) / 2 = 1.50
     assert lines == ["BBB: median move on 1 Fed decision day 2.75%; on all 3 days 1.00%.",
                      "ZZQQ: median move on 4 Fed decision days 2.50%; on all 6 days 1.50%."]
+
+
+@needs_node
+@pytest.mark.parametrize("last", [date(2026, 12, 2), date(2026, 12, 3)], ids=["that evening", "a day later"])
+def test_rates_a_fed_decision_day_counts_from_that_evening_on(tmp_path, last):
+    # a build at 22:15 whose last session is `last`, with made-up decision days: three that the
+    # ticker's returns hold on both evenings (2026-12-02 is the newest) and one still to come
+    fed = ["2026-09-16", "2026-10-28", "2026-12-02"]
+    root = tb.make_root(tmp_path)
+    (root / "config" / "calendar.csv").write_text("date,kind,label,source\n" + "".join(
+        f"{d},FOMC,FOMC decision,https://example.org/x\n" for d in fed + ["2026-12-16"]), encoding="utf-8")
+    evening = datetime(last.year, last.month, last.day, 22, 15, tzinfo=tb.NY)
+    code, out, _, _ = tb.go(tmp_path, clock=tb.SeqClock(evening), fake=tb.Fake(tb.rates_world(end=last)),
+                            root=root, tickers=["AAA"])
+    assert code == 0
+    item = tb.load(out / "data" / "tickers" / "AAA.json")
+    assert item["return_dates"][-1] == last.isoformat()
+    moves = [100 * abs(r) for r, d in zip(item["returns"], item["return_dates"]) if d in fed]
+    assert len(moves) == 3
+    index = rates_index(tb.load(out / "data" / "calendar.json"))
+    drawn = run_panel_cases(tmp_path, "rates", [{"name": "built", "items": [item], "index": index}])
+    line = rates_tail(drawn, "built")[1][2]
+    assert line.startswith(f"AAA: median move on 3 Fed decision days {median(moves):.2f}%; on all ")
 
 
 @needs_node
