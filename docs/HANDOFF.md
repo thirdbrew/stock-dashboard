@@ -128,7 +128,9 @@ been switched on, so the list goes on at item 4.
     ranges must reach their outcome dates before there is anything to draw.
 38. A fundamentals file without the three history lists (`ex_dividends`, `splits`,
     `earnings_dates`) has no history until the weekly run refreshes it. Local mode has each such
-    file refreshed once per server run, when its ticker is first opened.
+    file refreshed once per server run, when its ticker is first opened. A file that is a week old
+    (`REFRESH_DAYS` in `local/server.py`) is asked for again when its ticker is opened, once a day per
+    server run, and is replaced only by one that has everything the old one had.
 39. The two single calendar dates (next earnings and ex-dividend) come from the price library,
     which converts them with the machine's time zone, so such a date can be a day off. The
     ex-dividend date is a day early when the weekly job or local mode runs on a machine set west
@@ -241,8 +243,7 @@ been switched on, so the list goes on at item 4.
     until the next weekly run. Two listed classes of one company are typed in `SHARE_CLASSES` in
     `core/data/universe.py` and each carry their own shares; a test looks for a pair that is missing
     there, and because the nightly job runs the tests first, it stops until the pair is typed. The unlisted shares of such a company are in neither tile. After a stock split the counts
-    are out of date until the next weekly run, and the tile and the weights are off by the ratio of
-    the split until then.
+    of the last weekly run are put on the new shares when they are read (item 55).
 54. When the page says that the holiday calendar and the prices disagree about a day, no outcome from
     that day on is graded until the day is settled (`market_sessions` in `build.py`). If the exchange
     was closed that day, add a `HOLIDAY` row for it to `config/calendar.csv`, and the grades go on
@@ -251,3 +252,12 @@ been switched on, so the list goes on at item 4.
     row. A day that a grade was once counted over keeps its place, whatever the prices say later.
     If the benchmark's own close of a day never comes back, the benchmark's forecasts for that day
     stay ungraded and are counted as such; those of the other tickers are graded.
+55. After a stock split the price history is on the new shares at once, and the weekly record is not.
+    `core/data/basis.py` compares the two each time a record is read, by closes that the record keeps
+    from its own fetch (`price_marks`), and puts the share counts, the fair value and the dividends on
+    the basis of the newest close. Only a split that the source lists counts; the files are never
+    changed by it. A record without `price_marks`, from before December 2026, is read as it is until the
+    weekly run replaces it. The weekly run keeps the old record when the source has a split in the
+    closes and not in the share count, or the other way round, for thirty days at most (`mixed`); a
+    split of 6 for 5 or smaller passes, and the values are then off by that much. A spin-off, which the
+    source lists as a split at an odd ratio, changes the dividends only.

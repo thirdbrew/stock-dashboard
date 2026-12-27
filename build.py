@@ -41,6 +41,7 @@ import pandas as pd
 
 from core.blocked import blocked_tickers
 from core.data.cache import clean_json, purge_cached_files, write_json
+from core.data.basis import restated
 from core.data.fundamentals import load_fundamentals
 from core.data.prices import download_closes, load_closes
 from core.data.short_interest import load_short_interest
@@ -440,13 +441,14 @@ def _shares_of(record: dict, ticker: str, own_class: bool) -> float | None:
     return next((n for n in counts if n is not None and n > 0), None)
 
 
-def company_sizes(rows: Sequence[dict], prices: Mapping[str, float],
-                  cache_dir: Path) -> dict[str, dict]:
+def company_sizes(rows: Sequence[dict], prices: Mapping[str, float], cache_dir: Path,
+                  closes: Mapping[str, pd.Series] | None = None) -> dict[str, dict]:
     """{ticker: {"price": last close, "value": company value}} for market_payload, from the last
     closes given and the weekly records in the cache. The company value is the shares of all classes
     times the last close; where both listed classes of one company are among the rows, each has the
     value of its own class, so that nothing counts twice (SHARE_CLASSES). `value` is None for a fund,
-    without a share count and without a price."""
+    without a share count and without a price. With the histories in `closes` a share count from
+    before a stock split is put on the new shares."""
     listed = {row["ticker"] for row in rows}
     paired = {t for pair in SHARE_CLASSES if listed.issuperset(pair) for t in pair}
     out = {}
@@ -456,7 +458,8 @@ def company_sizes(rows: Sequence[dict], prices: Mapping[str, float],
         price = price if _finite(price) and price > 0 else None
         value = None
         if row["kind"] != "etf" and price is not None:
-            shares = _shares_of(load_fundamentals(t, cache_dir) or {}, t, t in paired)
+            record = restated(load_fundamentals(t, cache_dir), (closes or {}).get(t))
+            shares = _shares_of(record or {}, t, t in paired)
             value = shares * price if shares is not None else None
         out[t] = {"price": price, "value": value}
     return out
@@ -647,7 +650,8 @@ def _context(row: dict, shared: Shared, closes: pd.Series, forecast: dict | None
     return TickerContext(
         ticker=t, name=row["name"], kind=row["kind"], mode=shared.mode,
         as_of=closes.index[-1].date(), closes=closes, spy_closes=shared.spy_closes,
-        fundamentals=load_fundamentals(t, shared.cache_dir), short_interest=shared.short_interest,
+        fundamentals=restated(load_fundamentals(t, shared.cache_dir), closes),
+        short_interest=shared.short_interest,
         forecast=forecast, grades=_ticker_grades(t, shared), rates_closes=shared.rates_closes,
         crypto_closes=shared.crypto_closes)
 
@@ -1253,7 +1257,8 @@ def build(mode: str, out_dir: Path, cache_dir: Path, root: Path, clock: Callable
 
     index = index_payload(started, shared.as_of, mode, panels, rows, warnings, payloads)
     last = {t: float(c.iloc[-1]) for t, c in shared.closes.items() if c is not None and len(c)}
-    market = market_payload(shared.as_of, rows, payloads, company_sizes(rows, last, cache_dir), mode)
+    market = market_payload(shared.as_of, rows, payloads,
+                            company_sizes(rows, last, cache_dir, shared.closes), mode)
     page = render_page(panels, mode)
 
     # everything above is computed and serialisable; now write, check, and swap

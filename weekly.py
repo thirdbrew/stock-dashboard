@@ -17,6 +17,7 @@ from datetime import date
 from pathlib import Path
 
 from core.blocked import blocked_tickers
+from core.data.basis import mixed
 from core.data.cache import keep_last_good, purge_cached_files, write_json
 from core.data.fundamentals import (HISTORY_KEYS, carry_history, fetch_fundamentals,
                                     fundamentals_path, load_fundamentals)
@@ -37,7 +38,8 @@ FAMILIES = (("dcf", "base"), ("roic", "roic"), ("piotroski", "piotroski"), ("lev
 def _valid(ticker: str, kind: str, cache_dir: Path):
     """Accept a fresh record unless it would replace good cached data with a failed fetch.
     Stocks: a family that has an error in the new record while the cached record holds a value
-    for it keeps the old file whole (never mix two fetch dates). ETFs: reject only a record that
+    for it keeps the old file whole (never mix two fetch dates), and so does a record fetched while
+    the source was half way through a stock split (basis.mixed). ETFs: reject only a record that
     has errors and no data at all."""
     def check(rec) -> bool:
         if not isinstance(rec, dict) or rec.get("ticker") != ticker:
@@ -47,6 +49,8 @@ def _valid(ticker: str, kind: str, cache_dir: Path):
         old = load_fundamentals(ticker, cache_dir)
         if old is None:
             return True
+        if mixed(rec, old):
+            return False
         errors = rec.get("errors") or {}
         return not any(fam in errors and old.get(field) is not None for fam, field in FAMILIES)
     return check

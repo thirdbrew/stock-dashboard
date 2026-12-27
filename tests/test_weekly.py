@@ -326,3 +326,18 @@ def test_weekly_counts_stocks_without_an_earnings_history(tmp_path, capsys):
     lines = capsys.readouterr().out.splitlines()
     assert rc == 0 and len(lines) == 2
     assert lines[1] == "weekly: earnings history missing for 1 of 2 stocks"
+
+
+def test_a_record_from_half_way_through_a_split_keeps_the_old_file(tmp_path):
+    def rec(fetched, close, shares):
+        return {"ticker": "AAA", "kind": "stock", "fetched": fetched, "errors": {},
+                "price_marks": {"closes": {"2026-11-27": close}, "splits": {}}, "extra": {"dividends_12m": 1.0, "shares": shares}}
+
+    path = tmp_path / "c" / "fundamentals" / "AAA.json"
+    old = rec("2026-11-28", 100.0, 5.0)
+    write_json(path, old)
+    for new, kept in ((rec("2026-12-05", 10.0, 5.0), old), (rec("2026-12-05", 100.0, 50.0), old),
+                      (rec("2026-12-05", 10.0, 50.0), None)):
+        weekly.main(["--cache", str(tmp_path / "c"), "--universe", universe(tmp_path, ("AAA",))],
+                    fetch=lambda t, kind: new, refresh=noop_refresh, env={}, sleep=NO_SLEEP)
+        assert json.loads(path.read_text(encoding="utf-8")) == (kept or new)

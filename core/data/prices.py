@@ -2,6 +2,10 @@
 
 A refetched history replaces the cached one whole: adjusted closes change basis after a split or
 dividend, so stitching new days onto old rows would mix two bases.
+
+The splits the source lists with the closes travel in `attrs["splits"]` ({ISO date: new shares for one
+old}) and, when there are any, in a third column of the CSV; a split on a day that has no close yet has
+a row of its own without one. core/data/basis.py reads them.
 """
 
 from pathlib import Path
@@ -9,6 +13,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from core.data.basis import listed_splits
 from core.data.cache import keep_last_good
 from core.symbols import canonical
 
@@ -19,11 +24,14 @@ def download_closes(ticker: str) -> pd.Series:
     stop the whole night). Network."""
     import yfinance as yf
 
-    s = yf.Ticker(canonical(ticker)).history(period="5y", auto_adjust=True)["Close"].dropna()
+    frame = yf.Ticker(canonical(ticker)).history(period="5y", auto_adjust=True)
+    s = frame["Close"].dropna()
     s.index = pd.DatetimeIndex(s.index).tz_localize(None).normalize()
     s = s[~s.index.duplicated(keep="last")]
     s.name = "close"
-    return s.astype(float)
+    s = s.astype(float)
+    s.attrs["splits"] = listed_splits(frame)
+    return s
 
 
 def _sane(s: pd.Series) -> bool:
@@ -36,8 +44,14 @@ def _sane(s: pd.Series) -> bool:
 def _read(path: Path) -> pd.Series | None:
     try:
         df = pd.read_csv(path, parse_dates=["date"])
+        splits = {}
+        if "split" in df:
+            listed = df.dropna(subset="split")
+            splits = {d.date().isoformat(): float(r) for d, r in zip(listed["date"], listed["split"])}
+            df = df[df["close"].notna() | df["split"].isna()]
         s = pd.Series(df["close"].astype(float).to_numpy(), index=pd.DatetimeIndex(df["date"]),
                       name="close")
+        s.attrs["splits"] = splits
     except Exception:  # missing, empty, wrong header, bad values: all mean "no cache"
         return None
     return s if len(s) and _sane(s) else None
@@ -46,8 +60,11 @@ def _read(path: Path) -> pd.Series | None:
 def _write(path: Path, s: pd.Series) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    pd.DataFrame({"date": s.index.strftime("%Y-%m-%d"), "close": s.to_numpy()}).to_csv(
-        tmp, index=False, encoding="utf-8", lineterminator="\n")
+    frame = pd.DataFrame({"date": s.index.strftime("%Y-%m-%d"), "close": s.to_numpy()})
+    if s.attrs.get("splits"):
+        listed = pd.DataFrame(sorted(s.attrs["splits"].items()), columns=["date", "split"])
+        frame = frame.merge(listed, on="date", how="outer").sort_values("date")
+    frame.to_csv(tmp, index=False, encoding="utf-8", lineterminator="\n")
     tmp.replace(path)
 
 

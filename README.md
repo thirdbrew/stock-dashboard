@@ -24,7 +24,7 @@ already fixed, before any forecast has been logged. The log itself is only ever 
 will not write a forecast once the next session could have opened.
 
 Before a page is published, the build searches every text file for price levels, blocked tickers and
-advice wording, and a single hit stops it. The 1,622 tests run offline on made-up data.
+advice wording, and a single hit stops it. The 1,736 tests run offline on made-up data.
 
 It is written in Python (pandas, NumPy), with FastAPI for local mode and plain JavaScript with Chart.js
 for the page. GitHub Actions is set up to run the two jobs.
@@ -551,7 +551,8 @@ then start the server:
 
 Open `http://127.0.0.1:8791`. The server listens on the loopback address only, and nothing
 configures that: there is no option or setting that changes the address. The prices it shows are
-the last completed close; an unfinished session is never used. While one ticker's data is slow to
+the last completed close; an unfinished session is never used. The company figures of a ticker are
+fetched again when it is opened and they are a week old. While one ticker's data is slow to
 arrive, the server still answers for the other tickers, the index and the calendar; the page draws
 once every chosen ticker's file has arrived.
 
@@ -572,7 +573,7 @@ list never silently comes out empty.
 
     python -m pytest -q
 
-All tests run offline on made-up data. In December 2026 there were 1,622 of them.
+All tests run offline on made-up data. In December 2026 there were 1,736 of them.
 
 ## License
 

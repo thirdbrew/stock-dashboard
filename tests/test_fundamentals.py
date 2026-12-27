@@ -170,14 +170,16 @@ class RecordingTicker:
     calendar = {}
 
 
-def test_the_weekly_path_makes_no_price_history_request(monkeypatch):
+def test_the_weekly_path_asks_for_the_price_history_once_for_the_marks(monkeypatch):
     import yfinance
     from core.metrics import fair_value
     monkeypatch.setattr(yfinance, "Ticker", lambda s: pytest.fail("the real source was used"))
     RecordingTicker.requests = []
     rec = fnd.fetch_fundamentals("AAA", "stock", ticker_factory=RecordingTicker)
     assert rec["ticker"] == "AAA" and "price" not in rec and "closes" not in rec
-    assert not [r for r in RecordingTicker.requests if r[0] == "history"]
+    assert [r for r in RecordingTicker.requests if r[0] == "history"] == [("history", "AAA")]
+    assert "price_marks" not in rec                 # this history has no dates, and that is no error
+    assert not any("history" in str(e) for e in rec["errors"].values())
     assert ("ticker", "AAA") in RecordingTicker.requests          # the factory was used
     # the command line keeps its behaviour: price and two years of history are fetched by default
     RecordingTicker.requests = []
@@ -465,3 +467,18 @@ def test_a_fund_has_no_share_count(info_ticker):
 def test_production_code_has_no_mock_import():
     import inspect
     assert "unittest" not in inspect.getsource(fnd) and "mock" not in inspect.getsource(fnd)
+
+
+class PricedTicker(HistTicker):
+    def history(self, period, auto_adjust):
+        assert (period, auto_adjust) == ("1y", True)
+        return pd.DataFrame({"Close": [10.0, 11.0, 12.0], "Stock Splits": [0.0, 1.5, 0.0]},
+                            index=pd.DatetimeIndex([_d(-20), _d(-1), _d(0)]).tz_localize("America/New_York"))
+
+
+@pytest.mark.parametrize("kind", ["stock", "etf"])
+def test_a_record_carries_closes_of_the_days_before_it(fake_yf, hist_reset, kind):
+    rec = fnd.fetch_fundamentals("AAA", kind, ticker_factory=PricedTicker)
+    assert rec["price_marks"] == {"closes": {iso(-20): 10.0, iso(-1): 11.0}, "newest": {iso(0): 12.0},
+                                  "splits": {iso(-1): 1.5}}
+    assert not any("history" in str(e) for e in rec["errors"].values())

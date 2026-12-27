@@ -55,6 +55,7 @@ _STATIC_NAME = re.compile(r"[A-Za-z0-9_-]+\.(js|css)")
 _STATIC_TYPES = {"js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8"}
 _NOT_AVAILABLE = "not available"
 RETRY_AFTER = timedelta(seconds=60)      # a failed fetch for a ticker is not tried again sooner
+REFRESH_DAYS = 7                         # a company record is asked for again at this age
 _SAME_ORIGIN = ("same-origin", "none")
 
 
@@ -149,6 +150,30 @@ def _record_ok(rec, ticker: str, kind: str) -> bool:
     return not (rec.get("base") is None and rec.get("errors"))
 
 
+def _aged(rec: dict, today: date) -> bool:
+    """Whether a cached record is due for a new fetch: a week old, as the weekly job would have
+    it, or with a `fetched` that is no date or lies ahead (one day ahead is another time zone)."""
+    try:
+        age = (today - date.fromisoformat(rec["fetched"])).days
+    except (KeyError, TypeError, ValueError):
+        return True
+    return not -1 <= age < REFRESH_DAYS
+
+
+def _loses_nothing(rec: dict, old: dict, today: date) -> bool:
+    """Whether a refreshed record can stand in for the old one: it has the closes that show a stock
+    split, no failure that the old one did not have, and a value wherever the old one had one. A
+    report or ex-dividend date that has passed may go."""
+    if not rec.get("price_marks") or set(rec.get("errors") or {}) - set(old.get("errors") or {}):
+        return False
+    if old.get("base") is not None and rec.get("base") is None:
+        return False
+    had, has = old.get("extra") or {}, rec.get("extra") or {}
+    return not any(v is not None and has.get(k) is None
+                   and not (k in ("next_earnings", "ex_dividend") and str(v) < today.isoformat())
+                   for k, v in had.items())
+
+
 class _SameOriginOnly:
     """Refuse a request whose Sec-Fetch-Site header is present and is neither same-origin nor
     none: a page on another site (or another local port) must not make this server fetch
@@ -190,6 +215,7 @@ class _Session:
         self.notes: list[str] = []
         self.retry_at: dict[tuple[str, str], datetime] = {}     # ("closes" | "fund", ticker)
         self.refreshed: set[str] = set()     # tickers whose fundamentals were refreshed this run
+        self.renewed: dict[str, date] = {}   # ticker -> the day a week-old record was last asked for
         # the crypto funds' payloads for the funds file: ticker -> (self.key at the time, payload);
         # an entry of another key is out of date. Only the funds file reads or writes it.
         self.fund_payloads: dict[str, tuple[object, dict]] = {}
@@ -275,15 +301,21 @@ def create_app(cache_dir: Path, private_dir: Path | None, fetchers: Fetchers = F
         """Fetch the ticker's fundamentals once and cache them as weekly.py does; a failed fetch
         leaves no file and the ticker is served without them. A cached record that predates the
         history lists is fetched again once per server run; a history list the new fetch lacks
-        keeps the cached list, and a record the weekly job would refuse leaves the old file.
+        keeps the cached list, and a record the weekly job would refuse leaves the old file. A
+        record that is a week old is asked for again, once a day per server run, and is replaced
+        only by one that loses nothing.
 
         Call with the ticker's lock held and session.lock free: the session state is read and
         written under session.lock, the fetch and the ticker's own file are not."""
         t = row["ticker"]
         old = load_fundamentals(t, cache_dir)
         with session.lock:
-            skip = held("fund", t) or (old is not None
-                                       and (has_history(old) or t in session.refreshed))
+            today = now().astimezone(NY).date()
+            complete = old is not None and (has_history(old) or t in session.refreshed)
+            skip = held("fund", t) or (complete and (not _aged(old, today)
+                                                     or session.renewed.get(t) == today))
+            if complete and not skip:
+                session.renewed[t] = today
         if skip:
             return
         try:
@@ -293,15 +325,20 @@ def create_app(cache_dir: Path, private_dir: Path | None, fetchers: Fetchers = F
                 hold("fund", t)
             return
         rec = carry_history(rec, old)
-        if _record_ok(rec, t, row["kind"]) and (
-                old is None or weekly._valid(t, row["kind"], cache_dir)(rec)):
-            write_json(fundamentals_path(t, cache_dir), rec)
-            with session.lock:
+        good = (_record_ok(rec, t, row["kind"])
+                and (old is None or weekly._valid(t, row["kind"], cache_dir)(rec))
+                and (not complete or _loses_nothing(rec, old, today)))
+        if good:
+            try:
+                write_json(fundamentals_path(t, cache_dir), rec)
+            except OSError:
+                good = False            # the ticker is served with the record it has
+        with session.lock:
+            if good:
                 release("fund", t)
                 if old is not None:
                     session.refreshed.add(t)
-        else:
-            with session.lock:
+            else:
                 hold("fund", t)
 
     def calendar(today: date, last_session: date | None = None) -> tuple[dict, list[str]]:

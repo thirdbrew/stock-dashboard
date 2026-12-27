@@ -209,10 +209,10 @@ def test_readme_bar_section_states_the_dm_rule_exactly():
     assert "$" not in bar and "\\" not in bar
 
 
-def test_handoff_has_items_1_to_54_in_order():
+def test_handoff_has_items_1_to_55_in_order():
     text = _text(HANDOFF)
     numbers = [int(n) for n in re.findall(r"^(\d+)\. ", text, re.M)]
-    assert numbers == list(range(1, 55))
+    assert numbers == list(range(1, 56))
 
 
 def test_readme_describes_the_page_and_installing():

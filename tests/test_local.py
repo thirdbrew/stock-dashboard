@@ -430,6 +430,102 @@ def test_local_refresh_carries_cached_history(tmp_path):
     assert got["errors"] == {"earnings_dates": "x"}
 
 
+def dated(fetched, kind="stock", **extra):
+    """record() of the day `fetched`, with the closes that a fetch sees."""
+    rec = record("AAA", kind) | {"fetched": fetched, "price_marks": {"closes": {"2026-11-27": 100.0}, "splits": {}}}
+    rec["extra"].update(extra)
+    return rec
+
+
+NEW = "2026-12-08"
+
+
+def refreshed(tmp_path, old, **rec):
+    """(the server, its record of AAA after two views) for a cached record `old`."""
+    e = Env(tmp_path, rec=Rec(**rec))
+    write_json(fundamentals_path("AAA", e.cache), old)
+    for _ in range(2):
+        body = ticker(e.client, "AAA").json()
+        assert body["ok"] is True and body["panels"]["fair_value"] is not None
+    return e, load_fundamentals("AAA", e.cache)
+
+
+@pytest.mark.parametrize("fetched, asked", [
+    ("2026-12-01", 1), ("2026-12-02", 0), ("2026-12-09", 0), ("2026-12-10", 1), ("2099-01-01", 1),
+    ("last week", 1), (None, 1), (20261201, 1)])
+def test_a_record_is_asked_for_again_after_a_week(tmp_path, fetched, asked):
+    e, got = refreshed(tmp_path, dated(fetched), fund_record=dated(NEW, dividends_12m=3.0))
+    assert e.rec.fund_calls == [("AAA", "stock")] * asked
+    assert got["fetched"] == (NEW if asked else fetched)
+    assert e.rec.closes_calls.count("AAA") == 1                 # no second price request
+
+
+def test_a_refreshed_record_is_the_one_shown(tmp_path):
+    e = Env(tmp_path, rec=Rec(fund_record=dated(NEW, dividends_12m=4.0)))
+    write_json(fundamentals_path("AAA", e.cache), dated("2026-11-01"))
+    body = ticker(e.client, "AAA").json()
+    assert body["panels"]["compare"]["yield"] == pytest.approx(4.0 / float(WORLD["AAA"].loc[MON]))
+
+
+@pytest.mark.parametrize("change", [
+    {"errors": {"dividends": "x"}}, {"price_marks": None}, {"base": None, "errors": {"dcf": "x"}},
+    {"base": None}, {"ticker": "BBB"}, {"extra": {"dividends_12m": None}}, {"extra": {"shares": None}},
+    {"extra": {"next_earnings": None}}, {"extra": {"ex_dividend": None}}, {"extra": {"shares": 100.0}}],
+    ids=["a-new-failure", "no-closes", "no-fair-value", "no-fair-value-and-no-error", "another-ticker", "no-dividends", "no-share-count",
+         "no-coming-report", "no-coming-ex-dividend-day", "half-way-through-a-split"])
+def test_a_refresh_that_loses_something_leaves_the_old_record(tmp_path, change):
+    old, new = dated("2026-11-01", shares=10.0), dated(NEW, shares=10.0)
+    new["price_marks"]["splits"] = {"2026-12-04": 10.0}
+    new = new | change | {"extra": new["extra"] | change.get("extra", {})}
+    e, got = refreshed(tmp_path, old, fund_record=new)
+    assert got == old and e.rec.fund_calls == [("AAA", "stock")]
+
+
+def test_a_company_that_no_longer_has_a_fair_value_is_shown_so(tmp_path):
+    """The free cash flow has turned negative: an answer, not a failure."""
+    new = dated(NEW) | {"base": "negative_fcf", "bull": None, "bear": None, "roic": None}
+    assert refreshed(tmp_path, dated("2026-11-01"), fund_record=new)[1] == new
+
+
+def test_dates_that_have_passed_may_go_and_an_old_failure_may_stay(tmp_path):
+    old = dated("2026-11-01", next_earnings="2026-11-20", ex_dividend="2026-11-12")
+    old["errors"] = {"earnings_dates": "x"}
+    new = dated(NEW, next_earnings=None, ex_dividend=None) | {"errors": {"earnings_dates": "y"}}
+    assert refreshed(tmp_path, old, fund_record=new)[1] == new
+
+
+def test_a_refused_or_failed_refresh_is_tried_again_the_next_day_only(tmp_path):
+    clock = Clock()
+    e = Env(tmp_path, clock=clock, rec=Rec(fund_seq=[RuntimeError("down"), dated(NEW, dividends_12m=None),
+                                                     dated(NEW, dividends_12m=3.0)]))
+    write_json(fundamentals_path("AAA", e.cache), dated("2026-11-01"))
+    for hours, calls in ((0, 1), (1, 1), (24, 2), (1, 2), (24, 3), (24, 3)):
+        clock.advance(hours * 3600)
+        assert ticker(e.client, "AAA").json()["ok"] is True
+        assert len(e.rec.fund_calls) == calls
+    assert load_fundamentals("AAA", e.cache)["extra"]["dividends_12m"] == 3.0
+
+
+def test_a_record_that_cannot_be_written_does_not_fail_the_ticker(tmp_path, monkeypatch):
+    def refuse(path, obj):
+        raise PermissionError("made-up refusal")
+
+    old = dated("2026-11-01")
+    write_json(fundamentals_path("AAA", tmp_path / "cache"), old)
+    e = Env(tmp_path, rec=Rec(fund_record=dated(NEW)))
+    monkeypatch.setattr(server, "write_json", refuse)
+    for t in ("AAA", "ZZQQ"):                                   # with an old record and without one
+        assert ticker(e.client, t).json()["ok"] is True
+    assert load_fundamentals("AAA", e.cache) == old
+
+
+def test_a_fund_is_asked_for_again_too(tmp_path):
+    e = Env(tmp_path, rec=Rec(fund_record=dated(NEW, "etf", dividends_12m=3.0) | {"ticker": "ETF1"}))
+    write_json(fundamentals_path("ETF1", e.cache), dated("2026-11-01", "etf") | {"ticker": "ETF1"})
+    ticker(e.client, "ETF1")
+    assert load_fundamentals("ETF1", e.cache)["extra"]["dividends_12m"] == 3.0
+
+
 def test_an_all_failed_etf_record_with_empty_history_lists_is_not_cached(tmp_path):
     bad = record("ETF1", "etf")
     bad["errors"] = {"info": "x"}
@@ -513,7 +609,7 @@ def page_env(tmp_path, page, **kwargs):
 
     def fund(t, kind):
         rec.fund_calls.append((t, kind))
-        return fnd.fetch_fundamentals(t, kind, ticker_factory=page)
+        return fnd.fetch_fundamentals(t, kind, ticker_factory=page) | {"fetched": "2026-12-08"}
 
     rec.fund = fund
     return Env(tmp_path, rec=rec, **kwargs)

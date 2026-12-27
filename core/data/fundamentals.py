@@ -1,8 +1,10 @@
 """Weekly fundamentals record per ticker, with a keep-last-good JSON cache.
 
 A stock record is the fair-value inputs from fair_value.gather (minus price and closes, which the
-nightly price cache owns) plus an `extra` block of small facts. An ETF record skips the DCF and
-holds only `extra`. Each `extra` field is fetched on its own: one failure nulls that field and
+nightly price cache owns), `price_marks` (some closes and the splits of the past year, by which
+core/data/basis.py sees a stock split between this record and a price history; they cost one
+request) plus an `extra` block of small facts. An ETF record skips the DCF and holds only `extra`
+and the marks. Each `extra` field is fetched on its own: one failure nulls that field and
 leaves a short key in `errors`, nothing else.
 
 Two share counts (stocks only) come from the ticker's own information page: `shares` is the class
@@ -27,6 +29,7 @@ from pathlib import Path
 import pandas as pd
 import yfinance as yf
 
+from core.data.basis import price_marks
 from core.data.cache import clean_json, read_json
 from core.metrics import fair_value
 from core.metrics.valuation_lib import share_count, shares_outstanding
@@ -172,7 +175,7 @@ def fetch_fundamentals(ticker: str, kind: str, ticker_factory=yf.Ticker) -> dict
     record = {"ticker": t, "kind": kind, "fetched": today.isoformat()}
     fund = kind == "etf"
     if kind != "etf":
-        # a fundamentals record holds no price or history, so none is fetched
+        # the record needs no price, so gather fetches no history
         inputs = fair_value.gather(t, use_short_interest=False, history=False,
                                    ticker_factory=ticker_factory)
         record.update({k: inputs.get(k) for k in STOCK_KEYS})
@@ -187,6 +190,12 @@ def fetch_fundamentals(ticker: str, kind: str, ticker_factory=yf.Ticker) -> dict
     extra = _extra(tk, kind, today, errors, fund) if tk is not None else dict.fromkeys(EXTRA_KEYS)
     if tk is not None and kind != "etf":
         extra.update(_shares(tk, inputs, errors))
+    try:
+        marks = price_marks(tk.history(period="1y", auto_adjust=True), today)
+    except Exception:
+        marks = None            # without them the record is read as it is
+    if marks:
+        record["price_marks"] = marks
     record["errors"] = errors
     record["extra"] = extra
     return clean_json(record)
