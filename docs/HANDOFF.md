@@ -136,8 +136,9 @@ been switched on, so the list goes on at item 4.
     history lists, the list's date is used, so an event is not marked twice. A coming date known
     only from the single field keeps the library's date.
 40. The holiday rows of `config/calendar.csv` are typed through 2028. After the last typed year
-    the list of coming sessions would count holidays as sessions, so the rows need extending
-    before then.
+    the list of coming sessions would count holidays as sessions, and the sessions that grades and
+    looks are counted in would again be whatever days the benchmark has prices for, so the rows
+    need extending before then. Type a year whole: a year with one row counts as covered.
 41. When the page lists "benchmark prices were not refreshed", the price source failed for the
     benchmark that night and the cached history was used, or it answered without the new close
     that other tickers already had. The site's "as of" date did not advance, and tickers whose
@@ -242,3 +243,11 @@ been switched on, so the list goes on at item 4.
     there, and because the nightly job runs the tests first, it stops until the pair is typed. The unlisted shares of such a company are in neither tile. After a stock split the counts
     are out of date until the next weekly run, and the tile and the weights are off by the ratio of
     the split until then.
+54. When the page says that the holiday calendar and the prices disagree about a day, no outcome from
+    that day on is graded until the day is settled (`market_sessions` in `build.py`). If the exchange
+    was closed that day, add a `HOLIDAY` row for it to `config/calendar.csv`, and the grades go on
+    that night. If it was open, the price source has lost the day: wait, it comes back by itself. A
+    day that no series has after 21 more sessions (`SILENT_SESSIONS`) counts as closed without a
+    row. A day that a grade was once counted over keeps its place, whatever the prices say later.
+    If the benchmark's own close of a day never comes back, the benchmark's forecasts for that day
+    stay ungraded and are counted as such; those of the other tickers are graded.

@@ -24,7 +24,7 @@ already fixed, before any forecast has been logged. The log itself is only ever 
 will not write a forecast once the next session could have opened.
 
 Before a page is published, the build searches every text file for price levels, blocked tickers and
-advice wording, and a single hit stops it. The 1,601 tests run offline on made-up data.
+advice wording, and a single hit stops it. The 1,622 tests run offline on made-up data.
 
 It is written in Python (pandas, NumPy), with FastAPI for local mode and plain JavaScript with Chart.js
 for the page. GitHub Actions is set up to run the two jobs.
@@ -509,6 +509,11 @@ What the forecast is, as the code does it (`core/forecast/`):
   return rounded to 6 decimals, so every grade can be recomputed from the two public files
   (`forecasts/log` and `forecasts/grades`). The model's score is compared with the baseline's by
   the Diebold-Mariano test described under the bar, at the look dates only.
+- Sessions: the 5 and 21 sessions are counted on the exchange's published holiday calendar
+  (`config/calendar.csv`), and the prices only confirm it. The price source sometimes loses a day and
+  gives it back later. When the calendar and the prices disagree about a day, the outcomes from that
+  day on wait, and a line at the top of the page names it. A weekday that no price series has after
+  21 more sessions counts as an unscheduled closure.
 - Survivorship: each night the build also loads the closes of any ticker that has a logged forecast
   waiting for a grade, even if the ticker has left the universe since. Such a ticker is used for
   grading only: it gets no page entry and no new forecast. Rows whose outcome date has passed but
@@ -567,7 +572,7 @@ list never silently comes out empty.
 
     python -m pytest -q
 
-All tests run offline on made-up data. In December 2026 there were 1,601 of them.
+All tests run offline on made-up data. In December 2026 there were 1,622 of them.
 
 ## License
 

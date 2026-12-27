@@ -2,8 +2,8 @@
 
     python build.py --mode public --out out --cache cache [--tickers A,B]
 
-Order of work: blocked set, universe minus blocked, SPY closes (they set the sessions and the
-as-of date), each ticker's closes and forecast, then in public mode the append of tonight's
+Order of work: blocked set, universe minus blocked, SPY closes (they set the as-of date; with the
+typed holidays they set the sessions, see market_sessions), each ticker's closes and forecast, then in public mode the append of tonight's
 forecasts and the grading of matured ones, the scorecard, every ticker's panels, the files, and
 last the public-output check, which is the final guard before anything is published.
 
@@ -29,6 +29,7 @@ import re
 import shutil
 import sys
 import zlib
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
@@ -87,6 +88,10 @@ LOG_REFUSED_WARNING = "forecast log not written: the rows were refused"
 LOG_DAMAGED_WARNING = "forecast log has {n} damaged line(s); they are ignored"
 GRADES_DAMAGED_WARNING = "forecast grades have {n} damaged line(s); they are ignored"
 BENCHMARK_STALE_WARNING = "benchmark prices were not refreshed: the latest session shown may be out of date"
+DAY_IN_DOUBT_WARNING = ("the holiday calendar and the prices disagree about {day}: outcomes from that day on "
+                        "are not graded yet")
+
+SILENT_SESSIONS = 21             # later closes after which a weekday that no series has counts as closed
 
 
 @dataclass(frozen=True)
@@ -101,7 +106,7 @@ class Shared:
     """Everything the tickers of one build have in common."""
     mode: str
     as_of: date
-    sessions: list[date]
+    sessions: list[date]                # up to a day in doubt, if there is one (market_sessions)
     spy_closes: pd.Series
     short_interest: dict | None
     grades: pd.DataFrame
@@ -163,6 +168,94 @@ def load_series(ticker: str, cache_dir: Path, fetchers: Fetchers, mode: str,
     """The ticker's completed-session closes, or None when there are none. The cut is applied in
     every mode and again after loading, which covers a cache written by older code."""
     return load_series_checked(ticker, cache_dir, fetchers, mode, started)[0]
+
+
+def _forecast_days(root: Path) -> tuple[set[date], set[tuple[date, int, date]]]:
+    """What the forecast files say about sessions: the days that were one (a forecast was logged for
+    them, or they were an outcome date), and the (date, horizon, outcome date) of every grade."""
+    days = {date.fromisoformat(d) for d in read_log(root)["date"].unique()}
+    g = read_grades(root)[["date", "horizon", "outcome_date"]].drop_duplicates()
+    spans = {(date.fromisoformat(d), int(h), date.fromisoformat(o))
+             for d, h, o in g.itertuples(index=False)}
+    return days.union(*((d, o) for d, _h, o in spans)), spans
+
+
+def _counted_before(d: date, sessions: list[date], open_days: list[date], sure: set[date],
+                    spans: Iterable[tuple[date, int, date]]) -> bool | None:
+    """Whether the grades already written took d for a session; None when they do not say.
+
+    `sessions` are the settled ones before d, `open_days` the weekdays from d on without a typed
+    holiday, `sure` the days known to be sessions. A grade that reaches over d says by its horizon
+    how many of the open days up to its outcome date it left out: none, or every unsure one, d
+    among them. Any other number does not tell which."""
+    left_out = False
+    for made, h, outcome in spans:
+        if made < d < outcome:
+            ahead = open_days[:bisect_right(open_days, outcome)]
+            unused = len(sessions) - bisect_right(sessions, made) + len(ahead) - h
+            if unused == 0:
+                return True
+            left_out = left_out or unused == sum(x not in sure for x in ahead)
+    return False if left_out else None
+
+
+def market_sessions(spy: pd.Series, others: Iterable[pd.Series | None],
+                    root: Path) -> tuple[list[date], date | None]:
+    """(the sessions up to the first day in doubt, that day or None).
+
+    The price source loses a day now and then, for SPY alone or for nearly every ticker, and gives
+    it back days later. Taken for no session, such a day would move every outcome date and the
+    scoring grid by one, and a grade is never rewritten. So from the first typed holiday to the end
+    of the last typed year the sessions up to SPY's last close are the weekdays without a typed
+    holiday, and the prices only confirm them. Outside those years, or without a calendar that can
+    be read, the sessions are the dates of SPY's closes.
+
+    A weekday without a typed holiday is a session when SPY has a close. One that SPY lacks stays
+    what the forecast files already took it for, so a day lost long after it changes nothing. A new
+    one is a session when more than half of the `others` that cover it have it, and is taken for a
+    closure nobody typed when no series has it after SILENT_SESSIONS later closes. A typed holiday
+    that SPY and most others traded on is not believed. Any other disagreement leaves the day in
+    doubt, and the list ends before it, so that the outcomes from there on wait."""
+    own = [d.date() for d in spy.index]
+    try:
+        closed = holidays(load_calendar(Path(root) / "config" / "calendar.csv"))
+    except Exception:
+        closed = set()
+    if not closed:
+        return own, None
+    first, last = min(closed), date(max(closed).year, 12, 31)
+    traded = set(own)
+    indexes = [s.index for s in others if s is not None and len(s)]
+    days = [d.date() for d in pd.bdate_range(max(first, own[0]), min(last, own[-1]))]
+    days = [d for d in days if d not in closed]
+    logged = spans = None
+    out: list[date] = []
+    for d in sorted(traded.union(days)):
+        if not first <= d <= last:
+            out.append(d)
+            continue
+        if d.weekday() >= 5:
+            continue
+        if d in traded and d not in closed:
+            out.append(d)
+            continue
+        day = pd.Timestamp(d)
+        have = [day in index for index in indexes if index[0] <= day <= index[-1]]
+        most = 2 * sum(have) > len(have)
+        if d in closed:
+            if most:
+                return out, d
+            continue
+        if logged is None:                              # read only on a night that needs it
+            logged, spans = _forecast_days(root)
+        before = d in logged or _counted_before(d, out, days[bisect_left(days, d):],
+                                                traded | logged, spans)
+        if before or (before is None and most):
+            out.append(d)
+        elif before is None and (any(have) or not have
+                                 or len(own) - bisect_right(own, d) < SILENT_SESSIONS):
+            return out, d
+    return out, None
 
 
 # ---------------------------------------------------------------- shared inputs
@@ -499,10 +592,10 @@ def prepare_shared(mode: str, cache_dir: Path, root: Path, fetchers: Fetchers, b
             crypto = load_series(CRYPTO_PROXY, cache_dir, fetchers, mode, started)
         except Exception:
             crypto = None
-    sessions = [d.date() for d in spy.index]
+    sessions, _doubt = market_sessions(spy, (rates, crypto), root)
     si, _fresh = load_short_interest(started.astimezone(NY).date(), cache_dir,
                                      fetch=fetchers.short_interest)
-    shared = Shared(mode=mode, as_of=sessions[-1], sessions=sessions, spy_closes=spy,
+    shared = Shared(mode=mode, as_of=spy.index[-1].date(), sessions=sessions, spy_closes=spy,
                     short_interest=si, grades=pd.DataFrame(), scorecard={}, first_date=None,
                     cache_dir=cache_dir, fetchers=fetchers, blocked=set(blocked), started=started,
                     benchmark_fresh=spy_fresh, rates_closes=rates, crypto_closes=crypto)
@@ -1111,6 +1204,11 @@ def build(mode: str, out_dir: Path, cache_dir: Path, root: Path, clock: Callable
     # ticker tells that from a day without a session
     if not shared.benchmark_fresh or any(c.index[-1].date() > shared.as_of for c in loaded.values()):
         warnings.append(BENCHMARK_STALE_WARNING)
+    sessions, doubt = market_sessions(shared.spy_closes,
+                                      [c for t, c in loaded.items() if t != "SPY"], root)
+    shared = replace(shared, sessions=sessions)
+    if doubt is not None:
+        warnings.append(DAY_IN_DOUBT_WARNING.format(day=doubt.isoformat()))
     if mode == "public":
         loaded.update(_closes_for_grading(root, shared, {r["ticker"] for r in rows}, blocked))
         grade_matured(root, loaded, shared.sessions)     # a row graded needs no row of tonight
