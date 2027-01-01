@@ -375,9 +375,10 @@ The data. Both views draw from one file, `data/market.json`, which every build w
 ticker files that are ok and as fresh as the build. It is fetched at the first visit of either view,
 once. A name whose latest prices are not from the build's session is left out and named on the page.
 Every figure is the one the tabs of My tickers show. The one figure made for this file is the weight
-of a stock: its share, in percent, of the summed company value of the stocks on the list. The public
-file holds no price and no company value; in local mode it also holds both. The local server has no
-list-wide figures, so there the two views show the line the Radar tab uses for that case.
+of a stock: its share, in percent and to three decimals, of the summed company value of the stocks on
+the list. The public file holds no price and no company value; in local mode it also holds both. The
+local server has no list-wide figures, so there the two views show the line the Radar tab uses for
+that case.
 
 Market, from the top. A switch between 1 session, 5 sessions, 1 month, 3 months and 12 months (1, 5,
 21, 63 and 252 sessions) governs everything below it.

@@ -18,7 +18,7 @@ eq(M.shown("d1", 0.04949), 4.9); eq(M.shown("d1", 0.0396), 4); eq(M.text("d1", 0
 ok(!Object.is(M.shown("d1", -0.0004), -0), "no negative zero");
 eq([M.shown("d1", null), M.shown("d1", "0.1"), M.shown("nope", 1)], [null, null, null]);
 eq(M.text("yield", 0.04), "4.00%"); eq(M.text("vol", 0.25), "25.0%"); eq(M.text("beta", 1.234), "1.23"); eq(M.text("value", 1.2345e12), "1234.5");
-eq(M.text("price", 12), "12.00"); eq(M.text("weight", 3.456), "3.46%"); eq(M.text("dtc", 42.96), "43.0"); eq(M.text("z", 2.051), "+2.05"); eq(M.text("m1", NaN), "n/a");
+eq(M.text("price", 12), "12.00"); eq(M.text("weight", 3.456), "3.456%"); eq(M.text("dtc", 42.96), "43.0"); eq(M.text("z", 2.051), "+2.05"); eq(M.text("m1", NaN), "n/a");
 eq([M.signClass("d1", 0.01), M.signClass("d1", -0.01), M.signClass("d1", 0.0001), M.signClass("d1", null)], ["pos", "neg", "", ""]);
 eq(M.dateWords("2026-12-21"), "Monday, December 21, 2026"); eq(M.dateWords("2024-02-29"), "Thursday, February 29, 2024"); eq(M.dateWords(null), "n/a");
 eq(M.shortDate("2027-01-28"), "Jan 28"); eq(M.addDays("2026-12-21", 14), "2027-01-04");

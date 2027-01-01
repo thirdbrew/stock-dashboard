@@ -25,6 +25,7 @@
   // How each figure is shown. `times` (and `over`, a divisor) turns the stored number into the shown one and
   // `digits` rounds it, once, with the sums the tabs of My tickers use, so that both show the same digits;
   // `filter` marks the figures with a lowest and a highest value, `local` those that exist in local mode only.
+  // `weight` comes rounded to three decimals, so all three are shown: two would round it a second time.
   var FIGURES = [
     { key: "d1", label: "1 session", unit: "%", times: 100, digits: 1, plus: true, filter: true },
     { key: "d5", label: "5 sessions", unit: "%", times: 100, digits: 1, plus: true, filter: true },
@@ -40,7 +41,7 @@
     { key: "dtc", label: "Days-to-cover percentile", unit: "", times: 1, digits: 1, filter: true },
     { key: "price", label: "Last close, USD", unit: "", times: 1, digits: 2, filter: true, local: true },
     { key: "value", label: "Company value, USD bn", unit: "", times: 1, over: 1e9, digits: 1, filter: true, local: true },
-    { key: "weight", label: "Share of all company value", unit: "%", times: 1, digits: 2 },
+    { key: "weight", label: "Share of all company value", unit: "%", times: 1, digits: 3 },
     { key: "z", label: "Last session, in sigmas", unit: "", times: 1, digits: 2, plus: true }
   ];
   var TEXTS = { ticker: "Ticker", name: "Name", group: "Sector or group", trend: "Trend", earnings: "Next earnings",
