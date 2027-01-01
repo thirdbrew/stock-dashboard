@@ -121,7 +121,10 @@ prediction of direction, and the dotted markers only mark dates.
 - Compare: draws the other selected tickers as lines of growth of 100 beside the focused one.
   Lines beyond the third are dashed.
 - The shaded range: the 68% and 95% ranges for the next 21 sessions, drawn as two straight
-  segments of cumulative variance through the logged 5-session and 21-session values. It never
+  segments of cumulative variance through the 5-session and 21-session values of this run, which
+  are the ones it logs. When an earlier run already logged a range for the same session that differs
+  by 0.05 percentage points or more, the chart and the forecast table say that the logged one is the
+  one that is graded; the log is not rewritten and the range shown is not replaced. It never
   narrows. Only the 5- and 21-session ranges are logged and graded; the sessions between are drawn
   for the eye and nothing between the two horizons is graded. A ticker whose data is older than
   the site's latest session gets no projected range.

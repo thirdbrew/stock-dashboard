@@ -37,7 +37,7 @@ def test_static_text_rules():
     assert "window.FocusChart" in text
 
 
-# the nine caption texts, verbatim (the harness compares against the file's own constants, so a
+# the ten caption texts, verbatim (the harness compares against the file's own constants, so a
 # typo in the file would otherwise pass)
 CAPTIONS = {
     "CAP_GROWTH": "Growth of 100 from the left edge of the range, with dividends reinvested (total return).",
@@ -46,6 +46,8 @@ CAPTIONS = {
     "CAP_CONE": "Shaded: the 68% and 95% ranges for the next 21 sessions, not a direction. "
                 "Only the 5- and 21-session ranges are logged and graded; the sessions between "
                 "are drawn for the eye.",
+    "CAP_LOGGED_OTHER": "An earlier run logged a different range for this session. The logged range "
+                        "is the one that is graded, not the one drawn here.",
     "CAP_NO_CONE": "No projected range: it needs at least 22 closes, a close from the site's "
                    "latest session and a forecast range for this ticker.",
     "CAP_NO_SESSIONS": "The projected range is not drawn: the list of coming sessions could not "
@@ -62,7 +64,7 @@ CAPTIONS = {
 
 def test_caption_texts_are_verbatim_and_exported():
     text = FOCUS.read_text(encoding="ascii")
-    assert len(CAPTIONS) == 9
+    assert len(CAPTIONS) == 10
     for name, caption in CAPTIONS.items():
         assert f'"{caption}"' in text, name
         assert re.search(rf"\b{name}: {name}\b", text), f"{name} is not exported under its own name"
@@ -285,6 +287,15 @@ var noearn = Object.assign({}, item, { chart: Object.assign({}, item.chart, { ev
 eq(F.buildView(Object.assign({}, V, { item: noearn })).captions, [CAP_GROWTH, CAP_CONE, CAP_BRACKETS, CAP_MARKERS]);
 // and the main view, whose chart does hold an earnings event, keeps it
 eq(F.buildView(V).captions.indexOf(CAP_EARNINGS) >= 0, true);
+// another range is logged for the session: said below the chart when the range is drawn, and only then
+var rerun = Object.assign({}, item, { panels: { bands: { logged_other: ["21"] } } });
+eq(F.buildView(Object.assign({}, V, { item: rerun })).captions,
+   [CAP_GROWTH, CAP_CONE, F.CAP_LOGGED_OTHER, CAP_BRACKETS, CAP_EARNINGS, CAP_MARKERS]);
+eq(F.buildView(Object.assign({}, V, { item: rerun })).datasets, F.buildView(V).datasets);
+eq(F.buildView(Object.assign({}, V, { item: rerun, siteAsOf: "2026-03-09" })).captions.indexOf(F.CAP_LOGGED_OTHER), -1);
+[null, {}, { bands: null }, { bands: {} }, { bands: { logged_other: [] } }, { bands: { logged_other: "21" } }].forEach(function (p) {
+  eq(F.buildView(Object.assign({}, V, { item: Object.assign({}, item, { panels: p }) })).captions.indexOf(F.CAP_LOGGED_OTHER), -1);
+});
 // the cone caption. Today's ticker with a cone but no list of coming sessions says so; a stale ticker or an empty
 // cone gets the plain one. Hand values for a missing calendar: 4 labels, the line only, the ex-dividend on label 2,
 // the earnings (2026-03-07) off the axis, the bracket kept, so the captions are growth, no sessions, brackets, earnings, markers

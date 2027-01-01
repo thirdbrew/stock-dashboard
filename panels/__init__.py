@@ -61,6 +61,7 @@ class TickerContext:
     short_interest: dict | None
     forecast: dict[int, dict] | None
     grades: pd.DataFrame            # this ticker's graded rows on the scoring grid
+    logged_other: tuple[int, ...] = ()      # horizons whose logged range for as_of is not `forecast`'s
     rates_closes: pd.Series | None = None   # the rates proxy's closes, or None when unavailable
     crypto_closes: pd.Series | None = None  # the bitcoin measure's closes, or None when unavailable
 

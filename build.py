@@ -71,6 +71,7 @@ ROOT_DIR = SITE_DIR / "root"    # files of the public site's root: the manifest 
 NY = ZoneInfo("America/New_York")
 SCHEMA = 1
 MAX_RETURNS = 1260              # five years of sessions; the page's correlation uses the last 252
+LOGGED_APART = 0.0005       # a logged bound this far from the shown one is a different range (0.05 points)
 CHART_KEYS = ("cone", "brackets", "events", "typical_earnings_move")
 RADAR_MOVES_MAX = 50             # the most moves outside the wide range that data/radar.json lists
 RADAR_COMING_DAYS = 14           # dates within this many calendar days after as_of are listed
@@ -687,13 +688,28 @@ def failed_payload(row: dict, mode: str, panels: list[Panel]) -> dict:
 
 
 def _sigma(forecast: dict | None, horizon: int) -> float | None:
-    """The logged sigma of one horizon; None when the forecast, the horizon or the sigma is missing."""
+    """The forecast's sigma of one horizon; None when the forecast, the horizon or the sigma is missing."""
     rec = forecast.get(horizon) if isinstance(forecast, dict) else None
     return rec.get("sigma") if isinstance(rec, dict) else None
 
 
+def logged_other(ticker: str, as_of: date, forecast: dict[int, dict] | None,
+                 log: pd.DataFrame) -> tuple[int, ...]:
+    """The horizons for which the log already holds a range of the ticker for the session `as_of` that
+    is not the one of `forecast`: a bound differs by LOGGED_APART or more. An earlier run wrote it, its
+    source had other closes then, and it is the one that is graded. A log with two rows for one key
+    counts with the first, as the grader does."""
+    if not forecast or log.empty:
+        return ()
+    day = log[log["date"] == as_of.isoformat()]
+    mine = day[day["ticker"] == ticker].drop_duplicates("horizon").set_index("horizon")
+    return tuple(h for h, rec in forecast.items() if h in mine.index
+                 and any(round(abs(float(mine.at[h, k]) - rec[k]), 6) >= LOGGED_APART
+                         for k in ("lo68", "hi68", "lo95", "hi95")))
+
+
 def chart_block(ctx: TickerContext, forecast: dict[int, dict] | None, shared: Shared) -> dict:
-    """What the page draws for one ticker: the cone from the two logged sigmas, the past monthly
+    """What the page draws for one ticker: the cone from this run's two sigmas, the past monthly
     brackets from the log, the dated events and the typical earnings move. Every number is a
     fraction; there is no price level and no key `local` or `price`. It can raise (a damaged log
     date); ticker_payload turns that into a null chart."""
@@ -718,6 +734,7 @@ def ticker_payload(row: dict, shared: Shared, panels: list[Panel],
         return failed_payload(row, shared.mode, panels), None
     forecast = _forecast_of(row, shared, closes)
     ctx = _context(row, shared, closes, forecast)
+    ctx = replace(ctx, logged_other=logged_other(t, ctx.as_of, forecast, shared.log))
     blocks = {}
     for p in panels:
         try:

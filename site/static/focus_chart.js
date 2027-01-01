@@ -338,6 +338,12 @@
     return true;
   }
 
+  // whether the log holds another range for the item's session than the one drawn (the build says so)
+  function loggedOther(item) {
+    var bands = isObj(item.panels) ? item.panels.bands : null;
+    return isObj(bands) && isArr(bands.logged_other) && bands.logged_other.length > 0;
+  }
+
   function conePoints(cone, base, nPast, nTotal) {
     if (!isArr(cone) || cone.length === 0 || !isNum(base)) { return null; }
     if (!isNum(nPast) || !isNum(nTotal) || nPast < 1 || nTotal < 1) { return null; }
@@ -407,6 +413,7 @@
   var CAP_PRICE = "Adjusted close: past closes are adjusted for splits and dividends.";
   var CAP_COMPARE_LOCAL = "Compare shows every line as growth of 100, not as prices.";
   var CAP_CONE = "Shaded: the 68% and 95% ranges for the next 21 sessions, not a direction. Only the 5- and 21-session ranges are logged and graded; the sessions between are drawn for the eye.";
+  var CAP_LOGGED_OTHER = "An earlier run logged a different range for this session. The logged range is the one that is graded, not the one drawn here.";
   var CAP_NO_CONE = "No projected range: it needs at least 22 closes, a close from the site's latest session and a forecast range for this ticker.";
   var CAP_NO_SESSIONS = "The projected range is not drawn: the list of coming sessions could not be built.";
   var CAP_BRACKETS = "Brackets: past monthly forecasts at 68% and 95%, drawn at their outcome dates; the line shows where the ticker landed.";
@@ -510,6 +517,7 @@
     if (v.local && drawn > 0) { captions.push(CAP_COMPARE_LOCAL); }
     if (points !== null) {
       captions.push(CAP_CONE);
+      if (loggedOther(item)) { captions.push(CAP_LOGGED_OTHER); }
     } else if (sameDay && cone.length > 0 && sessions.length === 0) {
       captions.push(CAP_NO_SESSIONS);
     } else {
@@ -790,7 +798,7 @@
     markerStyles: markerStyles, labelRows: labelRows, placeLabels: placeLabels,
     lineAlpha: lineAlpha, rangeLabel: rangeLabel,
     CAP_GROWTH: CAP_GROWTH, CAP_PRICE: CAP_PRICE, CAP_COMPARE_LOCAL: CAP_COMPARE_LOCAL,
-    CAP_CONE: CAP_CONE, CAP_NO_CONE: CAP_NO_CONE, CAP_NO_SESSIONS: CAP_NO_SESSIONS,
+    CAP_CONE: CAP_CONE, CAP_LOGGED_OTHER: CAP_LOGGED_OTHER, CAP_NO_CONE: CAP_NO_CONE, CAP_NO_SESSIONS: CAP_NO_SESSIONS,
     CAP_BRACKETS: CAP_BRACKETS, CAP_EARNINGS: CAP_EARNINGS, CAP_MARKERS: CAP_MARKERS,
     buildView: buildView, markerPlugin: markerPlugin, draw: draw,
     rangeEnabled: rangeEnabled, effectiveRange: effectiveRange, windowStart: windowStart,

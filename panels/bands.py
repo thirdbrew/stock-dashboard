@@ -23,6 +23,8 @@ def compute(ctx: TickerContext) -> dict | None:
         local[str(h)] = {k: (last * (1.0 + rec[k]) if last is not None and rec.get(k) is not None
                              else None) for k in BOUNDS} if rec else None
     block["note"] = NOTE
+    if ctx.logged_other:                # only then, so the file of an ordinary run has no such key
+        block["logged_other"] = [str(h) for h in ctx.logged_other]
     if ctx.mode == "local":
         block["local"] = local
     return finish(block)
@@ -36,7 +38,7 @@ SCRIPT = r"""
   items.forEach(function (it) { var b = SD.block(it, "bands"); if (b && b.note && !note) { note = b.note; } });
   [["5", "Next 5 sessions"], ["21", "Next 21 sessions"]].forEach(function (h) {
     body.appendChild(SD.el("h3", h[1]));
-    var labels = [], wide = [], narrow = [], rows = [], levels = [];
+    var labels = [], wide = [], narrow = [], rows = [], levels = [], other = [];
     items.forEach(function (it) {
       var b = SD.block(it, "bands"), r = b ? b[h[0]] : null;
       labels.push(SD.text(it.ticker));
@@ -46,6 +48,7 @@ SCRIPT = r"""
         levels.push([it.ticker, "n/a", "n/a", "n/a", "n/a"]);
         return;
       }
+      if (Array.isArray(b.logged_other) && b.logged_other.indexOf(h[0]) >= 0) { other.push(SD.text(it.ticker)); }
       var lo95 = SD.pts(r.lo95), hi95 = SD.pts(r.hi95), lo68 = SD.pts(r.lo68), hi68 = SD.pts(r.hi68);
       wide.push(lo95 === null || hi95 === null ? null : [lo95, hi95]);
       narrow.push(lo68 === null || hi68 === null ? null : [lo68, hi68]);
@@ -64,6 +67,10 @@ SCRIPT = r"""
     });
     SD.table(body, ["Ticker", "Sigma", "68% low", "68% high", "95% low", "95% high", "Basis"], rows);
     if (local) { SD.table(body, ["Ticker", "68% low (price)", "68% high (price)", "95% low (price)", "95% high (price)"], levels); }
+    if (other.length) {
+      body.appendChild(SD.el("p", other.join(", ") + ": an earlier run logged a different range for this session. "
+        + "The logged range is the one that is graded, not the one shown here."));
+    }
   });
   body.appendChild(SD.el("p", note || "Ranges assume zero drift; they are not a forecast of direction."));
 """
