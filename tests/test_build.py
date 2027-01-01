@@ -1846,7 +1846,8 @@ def test_page_outside_resources_and_urls(page):
     assert http == [CHART_URL]
     assert not re.search(r"""(?:href|src|action)\s*=\s*["']/""", page)
     assert not re.search(r"""fetch\(\s*["']/""", page)
-    assert page.count("<script src=") == 6                        # the chart library and the page's five scripts
+    assert page.count("<script src=") == 7                        # the chart library and the page's six scripts
+    assert page.index("static/market.js") < page.index('static/motion.js" defer')   # movement comes last and waits for the page
     assert "<link " in page and page.count("<link ") == 4        # the stylesheet and the three install links
     for tag in re.findall(r"<link\s[^>]*>", page):
         href = re.search(r'\bhref="([^"]*)"', tag).group(1)

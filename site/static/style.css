@@ -659,3 +659,34 @@ footer p { margin: 0; padding-top: 14px; border-top: 1px solid var(--border); }
   /* the five periods on one line of the narrowest phones */
   .seg.mk-periods button { padding-left: 2px; padding-right: 2px; font-size: 12px; }
 }
+
+/* ---- movement (motion.js), adapted from transitions.dev. Everything here is off for a reader who asked for less. */
+
+.seg, .tabs { position: relative; }
+.slide-pill { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; background: rgba(var(--accent-rgb),.16); }
+.tabs .slide-pill { background: none; border-bottom: 2px solid var(--accent); }
+.slides > button { position: relative; z-index: 1; }
+.seg.slides button[aria-pressed="true"] { background: none; }
+.tabs.slides .tab[aria-selected="true"] { border-bottom-color: transparent; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .slide-pill {
+    transition: transform 250ms cubic-bezier(.22,1,.36,1), width 250ms cubic-bezier(.22,1,.36,1), height 250ms cubic-bezier(.22,1,.36,1);
+  }
+  .slides > button { transition: color 250ms cubic-bezier(.22,1,.36,1); }
+
+  .row-moving { transition: translate 300ms cubic-bezier(.22,1,.36,1); }
+  .row-new { animation: row-in 300ms ease-out; }
+
+  /* the choice of panels and the detail card come in softly and leave faster */
+  #settings .toggles { transform-origin: top right; }
+  #settings:not([hidden]) .toggles { animation: open-from-button 250ms cubic-bezier(.22,1,.36,1); }
+  #market-detail {
+    transition: opacity 150ms cubic-bezier(.22,1,.36,1), translate 150ms cubic-bezier(.22,1,.36,1), display 150ms allow-discrete;
+  }
+  #market-detail:not([hidden]) { transition-duration: 250ms; }
+  #market-detail[hidden] { opacity: 0; translate: 0 12px; }
+  @starting-style { #market-detail:not([hidden]) { opacity: 0; translate: 0 12px; } }
+}
+@keyframes row-in { from { opacity: 0; } }
+@keyframes open-from-button { from { opacity: 0; scale: .97; } }

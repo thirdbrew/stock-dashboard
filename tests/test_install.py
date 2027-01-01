@@ -29,7 +29,8 @@ needs_node = pytest.mark.skipif(NODE is None, reason="node is not on PATH")
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 ICONS = {"icon-192.png": 192, "icon-512.png": 512, "apple-touch-icon.png": 180}
 SHELL = ["./", "index.html", "static/style.css", "static/layout.js", "static/app.js",
-         "static/focus_chart.js", "static/market_data.js", "static/market.js", "manifest.webmanifest", "static/icons/icon-192.png",
+         "static/focus_chart.js", "static/market_data.js", "static/market.js", "static/motion.js",
+         "manifest.webmanifest", "static/icons/icon-192.png",
          "static/icons/icon-512.png"]
 
 
@@ -158,7 +159,7 @@ def test_worker_text_rules():
 
 def test_worker_names_its_cache_and_its_shell():
     text = worker_text()
-    assert 'var CACHE = "stockdash-shell-v2";' in text
+    assert 'var CACHE = "stockdash-shell-v3";' in text
     assert shell_of(text) == SHELL
 
 
@@ -404,7 +405,7 @@ async function rejects(promise) {
 def test_worker_behaviour_against_a_fake_scope(tmp_path):
     (tmp_path / "harness.js").write_text(HARNESS, encoding="utf-8")
     r = subprocess.run([NODE, str(tmp_path / "harness.js"), str(WORKER),
-                        json.dumps(shell_of(worker_text())), "stockdash-shell-v2"],
+                        json.dumps(shell_of(worker_text())), "stockdash-shell-v3"],
                        capture_output=True, text=True, timeout=120, cwd=tmp_path)
     assert r.returncode == 0, r.stderr + r.stdout
     for name in ("listeners", "not handled", "online", "not ok", "offline cached",

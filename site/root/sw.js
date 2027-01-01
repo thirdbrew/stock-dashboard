@@ -1,10 +1,11 @@
 // The service worker of the public site. It keeps the page's own files so the app opens when the
 // phone is offline. Data files are never kept: they are always fetched fresh.
 // It runs in its own scope (self), not in the page, and it is not loaded by the page template.
-var CACHE = "stockdash-shell-v2";
+var CACHE = "stockdash-shell-v3";
 var PREFIX = "stockdash-shell-";
 var SHELL = ["./", "index.html", "static/style.css", "static/layout.js", "static/app.js",
-             "static/focus_chart.js", "static/market_data.js", "static/market.js", "manifest.webmanifest", "static/icons/icon-192.png",
+             "static/focus_chart.js", "static/market_data.js", "static/market.js", "static/motion.js",
+             "manifest.webmanifest", "static/icons/icon-192.png",
              "static/icons/icon-512.png"];
 
 self.addEventListener("install", function (event) {

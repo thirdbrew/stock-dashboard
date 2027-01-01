@@ -102,6 +102,11 @@ and Screener, which have their own section. My tickers, from the top down:
 - The theme: the page takes the device's light or dark setting when it opens (dark when the
   browser cannot tell), until you pick a theme with the switch. From then on the picked
   theme is remembered. A theme taken from the device is not saved.
+- Movement: the highlight of the view, range, theme and panel choices slides to the one you choose,
+  the Screener's rows glide to their new places when a column sorts them, and the panel menu and the
+  detail card open softly. It all lives in `site/static/motion.js` and the last section of the
+  stylesheet, and the page works the same without it. If your device asks for reduced motion,
+  nothing moves.
 - Memory: every choice (tickers, focus, range, switches, open tab, panels, a picked theme, and the
   view, period, filters and sorting of the Market and Screener section) is remembered in the browser only, and nothing is sent anywhere. The page also saves which panels
   it has listed. A panel the browser has never seen starts switched on, and the eight panels that
@@ -583,7 +588,7 @@ All tests run offline on made-up data. In January 2027 there were 1,794 of them.
 
 ## License
 
-MIT, see the LICENSE file. It covers the code. Four things around it come from others:
+MIT, see the LICENSE file. It covers the code. Five things around it come from others:
 
 - The index members and their sectors in `config/universe.csv` come from Wikipedia's
   [List of S&P 500 companies](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies), whose text
@@ -594,6 +599,9 @@ MIT, see the LICENSE file. It covers the code. Four things around it come from o
 - The dates in `config/calendar.csv` were typed from the pages of the Federal Reserve, the Bureau of
   Labor Statistics and the NYSE. Each row names its page.
 - Chart.js, which draws the charts, is loaded from a public CDN and has its own MIT license.
+- The movement is adapted from free recipes of [transitions.dev](https://transitions.dev): the
+  sliding tabs, the sorted table and the dropdown menu. Its license allows that in any product but
+  not publishing its collection as a library of your own.
 - Prices and company figures are fetched from Yahoo through the yfinance library, and short-interest
   counts from FINRA's public files, when you run the code. None are stored here. The yfinance
   project says that Yahoo's data is meant for personal use, so read Yahoo's terms before you publish
