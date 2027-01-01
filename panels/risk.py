@@ -19,17 +19,48 @@ SCRIPT = r"""
   var body = SD.body(el);
   if (SD.none(body, items)) { return; }
   var CORR_WINDOW = 252;
+  // The return since the last common date: the published one, or several compounded when the ticker has
+  // dates of its own in between. `off` is twice what the rounding of those can add up to, squared.
+  function since(r, from, to) {
+    if (from === null || to - from === 1) { return { r: r[to], off: 0 }; }
+    var all = 1, off = 0, i;
+    for (i = from + 1; i <= to; i++) { all *= 1 + r[i]; off += 1e-6 / (1 + r[i]); }
+    return { r: all - 1, off: off * off * all * all };
+  }
+  // the returns of one ticker at the common dates: compounded, or as published when the series moves so
+  // little that the rounding of the compounded ones would count (false: then neither ticker's are used)
+  function column(pairs, key) {
+    var out = pairs.map(function (p) { return p[key].r; }), off = 0;
+    pairs.forEach(function (p) { off += p[key].off; });
+    return Math.max.apply(null, out) - Math.min.apply(null, out) >= 1000 * Math.sqrt(off) ? out : false;
+  }
   function corr(a, b) {
-    var seen = {}, xs = [], ys = [], i;
+    var seen = {}, pairs = [], lastA = null, lastB = null, startA = a.returns_from, startB = b.returns_from, i, k;
     if (!a.returns || !a.return_dates || !b.returns || !b.return_dates) { return null; }
-    for (i = 0; i < b.return_dates.length; i++) { seen[b.return_dates[i]] = b.returns[i]; }
+    for (i = 0; i < b.return_dates.length; i++) { seen[b.return_dates[i]] = i; }
+    // a common date before the first common return: the day one file starts from, or both. Without one
+    // the first common returns are paired as published.
+    if (startA && startB) {
+      if (startA === startB) { lastA = lastB = -1; }
+      else if (startA in seen) { lastA = -1; lastB = seen[startA]; }
+      else if (a.return_dates.indexOf(startB) >= 0) { lastA = a.return_dates.indexOf(startB); lastB = -1; }
+    }
     for (i = 0; i < a.return_dates.length; i++) {
-      var x = a.returns[i], y = seen[a.return_dates[i]];
-      if (typeof x === "number" && typeof y === "number" && isFinite(x) && isFinite(y)) { xs.push(x); ys.push(y); }
+      k = seen[a.return_dates[i]];
+      var x = a.returns[i], y = b.returns[k];
+      if (typeof x === "number" && typeof y === "number" && isFinite(x) && isFinite(y)) {
+        pairs.push({ x: x, y: y, a: since(a.returns, lastA, i), b: since(b.returns, lastB, k) });
+        lastA = i; lastB = k;
+      }
     }
     // five years are published, but the correlation covers the last year: at most 252 common dates
-    if (xs.length > CORR_WINDOW) { xs = xs.slice(xs.length - CORR_WINDOW); ys = ys.slice(ys.length - CORR_WINDOW); }
-    if (xs.length < 20) { return null; }
+    pairs = pairs.slice(-CORR_WINDOW);
+    if (pairs.length < 20) { return null; }
+    var xs = column(pairs, "a"), ys = column(pairs, "b");
+    if (!xs || !ys) {
+      xs = pairs.map(function (p) { return p.x; });
+      ys = pairs.map(function (p) { return p.y; });
+    }
     var n = xs.length, sx = 0, sy = 0, mx, my, sxy = 0, sxx = 0, syy = 0;
     for (i = 0; i < n; i++) { sx += xs[i]; sy += ys[i]; }
     mx = sx / n; my = sy / n;

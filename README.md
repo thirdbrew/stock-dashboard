@@ -144,7 +144,9 @@ prediction of direction, and the dotted markers only mark dates.
 - How far back each kind reaches: earnings markers reach as far back as the source's dates go, at
   most the chart's five years; Fed decision days, dividends and splits reach back five years.
 - What a ticker file holds: up to 1260 daily returns (about five years), and the correlation
-  matrix uses the last 252 dates the tickers have in common.
+  matrix uses the last 252 dates the tickers have in common. Where one ticker has a date that the
+  other lacks (a coin's weekend, a day the source lost), both returns run from one common date to
+  the next.
 - Memory: the chart's choices (focus, range, Compare, markers, past forecasts) are remembered in
   the browser only, like every other choice on the page.
 

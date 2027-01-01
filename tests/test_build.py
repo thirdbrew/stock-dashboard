@@ -352,7 +352,7 @@ def test_percentiles_do_not_depend_on_whether_a_ticker_is_blocked(tmp_path):
 INDEX_KEYS = {"schema", "built_at", "as_of", "mode", "model_version", "panels", "tickers",
               "warnings"}
 TICKER_KEYS = {"schema", "ticker", "name", "kind", "as_of", "ok", "mode", "returns",
-               "return_dates", "panels", "chart"}
+               "returns_from", "return_dates", "panels", "chart"}
 
 
 def test_json_keys_exact(site, tmp_path):
@@ -479,7 +479,7 @@ def test_chart_key_order_in_local_mode(tmp_path):
     assert code == 0
     local = load(out / "data" / "tickers" / "AAA.json")
     assert list(local) == ["schema", "ticker", "name", "kind", "as_of", "ok", "mode", "returns",
-                           "return_dates", "panels", "chart", "price"]
+                           "returns_from", "return_dates", "panels", "chart", "price"]
 
 
 def test_short_ticker_has_no_cone(tmp_path):

@@ -680,7 +680,7 @@ def failed_payload(row: dict, mode: str, panels: list[Panel]) -> dict:
     """The file of a ticker that could not be built: ok false, every panel and the chart null."""
     payload = {"schema": SCHEMA, "ticker": row["ticker"], "name": row["name"],
                "kind": row["kind"], "as_of": None, "ok": False, "mode": mode, "returns": [],
-               "return_dates": [], "panels": {p.id: None for p in panels}, "chart": None}
+               "returns_from": None, "return_dates": [], "panels": {p.id: None for p in panels}, "chart": None}
     if mode == "local":
         payload["price"] = None
     return payload
@@ -733,8 +733,9 @@ def ticker_payload(row: dict, shared: Shared, panels: list[Panel],
         if warnings is not None:
             warnings.append(f"chart failed for {t}: {type(exc).__name__}")
     returns, dates = _returns(closes)
+    start = closes.index[-len(returns) - 1].date().isoformat()      # the close the first return is from
     payload = {**head, "as_of": ctx.as_of.isoformat(), "ok": True, "mode": shared.mode,
-               "returns": returns, "return_dates": dates, "panels": blocks, "chart": chart}
+               "returns": returns, "returns_from": start, "return_dates": dates, "panels": blocks, "chart": chart}
     if shared.mode == "local":
         payload["price"] = float(closes.iloc[-1])
     return payload, forecast
