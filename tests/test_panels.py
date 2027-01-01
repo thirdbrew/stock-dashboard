@@ -301,6 +301,35 @@ def test_fair_value_hand_values():
                       "creates_value", "piotroski", "piotroski_max", "leverage_flags", "local"}
 
 
+@pytest.mark.parametrize("kept", ["cashflow", "financials"])
+def test_fair_value_block_names_a_kept_statement(kept):
+    assert panel("fair_value").compute(make_ctx(fundamentals=record_with(statement_kept=kept)))["statement_kept"] == kept
+
+
+@pytest.mark.parametrize("odd", [None, "", "other", 1, True])
+def test_fair_value_block_has_no_kept_statement_otherwise(odd):
+    assert "statement_kept" not in panel("fair_value").compute(make_ctx(fundamentals=record_with(statement_kept=odd)))
+
+
+def test_fair_value_tab_says_which_statement_was_kept(tmp_path):
+    def item(ticker, **over):
+        it = null_item(ticker)
+        block = panel("fair_value").compute(make_ctx(fundamentals=record_with(**over)))
+        it["panels"] = dict(it["panels"], fair_value=block)
+        return it
+    drawn = run_panel_cases(tmp_path, "fair_value", [
+        {"name": "kept", "index": {}, "items": [item("AAA"), item("BBB", statement_kept="cashflow"),
+                                                item("CCC", statement_kept="financials")]},
+        {"name": "none", "index": {}, "items": [item("AAA")]}])
+    said = {name: [t for _, _, t in res["nodes"] if "no answer" in t] for name, res in drawn.items()}
+    assert said["none"] == []
+    assert said["kept"] == [
+        "BBB: the source gave no answer for the cash flow statement when these figures were fetched, "
+        "so the model used the one of an earlier fetch.",
+        "CCC: the source gave no answer for the income statement when these figures were fetched, "
+        "so the model used the one of an earlier fetch."]
+
+
 def test_fair_value_ignores_short_interest():
     ctx = make_ctx(last=80.0)
     assert "short_interest" not in panel("fair_value").compute(ctx)

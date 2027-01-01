@@ -19,6 +19,11 @@ days). Ex-dividend dates and splits are cut to five years; earnings dates are th
 reports the source returns for the request (up to the request limit) plus the coming ones.
 `None` in one of them means that fetch failed; an empty list is a real answer.
 `carry_history` fills a failed field from the cached copy so one bad week does not erase it.
+
+`statements` (stocks only) holds the yearly free cash flow and revenue that the fair value was worked
+out from, and their currency. The weekly job hands them to the next fetch, which uses them when one of
+the two requests gets no answer (fair_value._with_known); `statement_kept` names that statement if the
+fair value rests on it.
 """
 
 import copy
@@ -166,9 +171,10 @@ def _shares(tk, inputs: dict, errors: dict) -> dict:
         return {"shares": None, "shares_all": None}
 
 
-def fetch_fundamentals(ticker: str, kind: str, ticker_factory=yf.Ticker) -> dict:
-    """JSON-ready record for one ticker. Network (through ticker_factory). Never raises on a
-    failed field; a bad ticker spelling raises ValueError before any fetch."""
+def fetch_fundamentals(ticker: str, kind: str, ticker_factory=yf.Ticker, known=None) -> dict:
+    """JSON-ready record for one ticker. Network (through ticker_factory). `known` is the
+    `statements` of the cached record, for gather. Never raises on a failed field; a bad ticker
+    spelling raises ValueError before any fetch."""
     t = canonical(ticker)
     today = dt.date.today()
     errors: dict = {}
@@ -176,9 +182,11 @@ def fetch_fundamentals(ticker: str, kind: str, ticker_factory=yf.Ticker) -> dict
     fund = kind == "etf"
     if kind != "etf":
         # the record needs no price, so gather fetches no history
+        more = {} if known is None else {"known": known, "today": today}
         inputs = fair_value.gather(t, use_short_interest=False, history=False,
-                                   ticker_factory=ticker_factory)
+                                   ticker_factory=ticker_factory, **more)
         record.update({k: inputs.get(k) for k in STOCK_KEYS})
+        record.update({k: inputs[k] for k in ("statements", "statement_kept") if inputs.get(k)})
         fund = inputs.get("quote_type") in FUND_TYPES
         if not fund:            # gather's errors are about the valuation, which a fund does not have
             errors.update(inputs.get("errors") or {})

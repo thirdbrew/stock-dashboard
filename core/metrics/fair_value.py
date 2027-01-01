@@ -32,6 +32,7 @@ from datetime import date
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import yfinance as yf
 
 from core.blocked import blocked_tickers
@@ -39,7 +40,8 @@ from core.events.calendar import holidays, load_calendar
 from core.metrics import squeeze_radar as sr
 from core.symbols import canonical
 from core.metrics.valuation_lib import (PRIMARY_LISTING_OVERRIDE, STAGE1_YEARS, TERMINAL_G,
-                                        dcf_range_auto, fx_rate, implied_growth, leverage_check,
+                                        dcf_range_auto, fx_rate, get_fcf_history,
+                                        get_revenue_history, implied_growth, leverage_check,
                                         piotroski_score, roic_check, trend_metrics,
                                         share_count, shares_outstanding)
 
@@ -100,14 +102,59 @@ def fetch_short_interest(today=None):
 
 # ---------------------------------------------------------------- layer 1: gather (network)
 
-def gather(ticker, use_short_interest=True, _si_cache=None, *, history=True, ticker_factory=None):
+# the one row of each yearly statement that the valuation reads
+STATEMENT_ROWS = {"cashflow": ("Free Cash Flow", get_fcf_history),
+                  "financials": ("Total Revenue", get_revenue_history)}
+
+
+def _row(name, frame):
+    """{fiscal year end: figure} of the statement's row, in the reporting currency; None when the
+    request got no answer. The library does not say so: it then gives a table without any year."""
+    if frame is None or len(frame.columns) == 0 and not isinstance(frame.columns, pd.DatetimeIndex):
+        return None
+    try:
+        return {d.date().isoformat(): float(v) for d, v in STATEMENT_ROWS[name][1](frame).items()}
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return {}                       # no such row, or nothing that could be compared
+
+
+def _with_known(frames, known, currency, today):
+    """(the two statements, their rows, the name of the one that was filled in or None).
+
+    When one request got no answer, its row comes from `known`, the rows of an earlier fetch, if all
+    of this holds: the other statement is still the one of that fetch to the last figure, the kept row
+    ends in the same fiscal year as it, that year's end is less than a year ago, and the reporting
+    currency is the one of that fetch. The source can have the new year of one statement weeks before
+    the other's, so once another year is over the lost statement may be a newer one. What this does not
+    see: within that year, a change at the source in the lost statement alone."""
+    rows = {name: _row(name, frame) for name, frame in frames.items()}
+    lost = [name for name, row in rows.items() if row is None]
+    known = known if isinstance(known, dict) else {}
+    if len(lost) != 1:
+        return frames, rows, None
+    name = lost[0]
+    kept, other = known.get(name), next(n for n in rows if n != name)
+    if (not kept or not isinstance(kept, dict) or not rows[other] or rows[other] != known.get(other)
+            or max(kept) != max(rows[other]) or known.get("currency") != currency
+            or (today - date.fromisoformat(max(kept))).days >= 365):
+        return frames, rows, None
+    row = pd.Series(kept, dtype=float)
+    row.index = pd.DatetimeIndex(row.index)
+    frame = row.sort_index(ascending=False).to_frame(STATEMENT_ROWS[name][0]).T
+    return {**frames, name: frame}, {**rows, name: kept}, name
+
+
+def gather(ticker, use_short_interest=True, _si_cache=None, *, history=True, ticker_factory=None,
+           known=None, today=None):
     """Everything the card needs, from the network. Never raises: a failed fetch leaves its field
     empty and a note in inputs["errors"]. `_si_cache` (a dict) lets main fetch FINRA once for
     several tickers.
 
     history=False skips the two-year price history (price and closes stay empty), for a caller
     that keeps only the fundamentals. `ticker_factory` builds the yfinance Ticker objects; the
-    default is yf.Ticker, looked up at call time."""
+    default is yf.Ticker, looked up at call time. `known` is the `statements` of an earlier result:
+    the valuation uses it for a statement whose request got no answer (_with_known), as of `today`
+    (default: the day of the call). `statement_kept` names that statement if the result rests on it."""
     make_ticker = ticker_factory or yf.Ticker
     t = str(ticker).strip().upper()
     fund_tk = PRIMARY_LISTING_OVERRIDE.get(t, t)
@@ -118,7 +165,8 @@ def gather(ticker, use_short_interest=True, _si_cache=None, *, history=True, tic
                   short_interest=dict(enabled=bool(use_short_interest), rows=None,
                                       settlement=None, error=None),
                   errors=errors, fund_ticker=fund_tk, fx=1.0, fin_ccy=None,
-                  shares=None, shares_all=None, info_read=False, quote_type=None)
+                  shares=None, shares_all=None, info_read=False, quote_type=None,
+                  statements=None, statement_kept=None)
 
     # price + 2y history (trend)
     price_tk = None
@@ -147,7 +195,10 @@ def gather(ticker, use_short_interest=True, _si_cache=None, *, history=True, tic
             fx = (fx_rate(fin_ccy, "USD") if ticker_factory is None
                   else fx_rate(fin_ccy, "USD", ticker_factory=ticker_factory))
             inputs["fin_ccy"], inputs["fx"] = fin_ccy, fx
-            cf, fin = tf.cashflow, tf.financials
+            frames, rows, kept = _with_known({"cashflow": tf.cashflow, "financials": tf.financials},
+                                             known, fin_ccy, today or date.today())
+            inputs["statements"] = {**rows, "currency": fin_ccy}
+            cf, fin = frames["cashflow"], frames["financials"]
             cf_usd = cf * fx if fx != 1.0 else cf
             fin_usd = fin * fx if fx != 1.0 else fin
             if fx != 1.0 and info.get("totalRevenue"):      # in the reporting currency as well
@@ -157,6 +208,9 @@ def gather(ticker, use_short_interest=True, _si_cache=None, *, history=True, tic
                     pass            # no number: only the method for cyclicals reads it, and raises
             base, bull, bear, meta = dcf_range_auto(cf_usd, fin_usd, info, ticker=tf)
             inputs.update(base=base, bull=bull, bear=bear, meta=meta)
+            # only the method for cyclicals reads the revenue
+            if base is not None and (kept == "cashflow" or meta["method"] == "normalized"):
+                inputs["statement_kept"] = kept
         except Exception as e:
             errors["dcf"] = _err(e)
         if tf is not None:

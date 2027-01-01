@@ -24,7 +24,7 @@ already fixed, before any forecast has been logged. The log itself is only ever 
 will not write a forecast once the next session could have opened.
 
 Before a page is published, the build searches every text file for price levels, blocked tickers and
-advice wording, and a single hit stops it. The 1,794 tests run offline on made-up data.
+advice wording, and a single hit stops it. The 1,863 tests run offline on made-up data.
 
 It is written in Python (pandas, NumPy), with FastAPI for local mode and plain JavaScript with Chart.js
 for the page. GitHub Actions is set up to run the two jobs.
@@ -584,7 +584,7 @@ list never silently comes out empty.
 
     python -m pytest -q
 
-All tests run offline on made-up data. In January 2027 there were 1,794 of them.
+All tests run offline on made-up data. In January 2027 there were 1,863 of them.
 
 ## License
 

@@ -264,3 +264,16 @@ been switched on, so the list goes on at item 4.
     closes and not in the share count, or the other way round, for thirty days at most (`mixed`); a
     split of 6 for 5 or smaller passes, and the values are then off by that much. A spin-off, which the
     source lists as a split at an odd ratio, changes the dividends only.
+56. When a request for a yearly statement fails, the price library says nothing and gives an empty
+    table. The weekly record therefore keeps the free cash flow and the revenue of its fair value
+    (`statements`), and the next weekly run uses the kept row for a statement that got no answer, if the
+    other statement is the same to the last figure, both end in the same fiscal year, that year's end is
+    less than a year ago and the reporting currency is the same (`_with_known` in
+    `core/metrics/fair_value.py`). The source can have the new year of one statement weeks before the
+    other's, so between the end of a fiscal year and its report a statement that the value needs and
+    that got no answer gives "insufficient data". Growth, rates and share count are always the new ones. If only the lost statement changed at
+    the source since it was kept, for example by a correction, the value is the one from before that
+    change. The Fair value tab names each ticker whose value rests on a kept statement
+    (`statement_kept`), and the job's last line says for how many stocks it did this; if that is many,
+    look at the source. Without a row it can use, as in the first weekly run, the page says
+    "insufficient data" until the next one.

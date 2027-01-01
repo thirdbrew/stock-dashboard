@@ -4,7 +4,9 @@ Run from the repo root: python weekly.py [--cache cache] [--universe config/univ
 [--tickers AAA,BBB]. A blocked ticker is never fetched, never cached, and any file already cached
 for it is deleted. Exit 1 only when every ticker failed. The stalest cached records are
 refreshed first, so a run cut off by the time limit resumes where it stopped. A history list
-whose fetch failed keeps the cached list.
+whose fetch failed keeps the cached list, and a yearly statement whose request got no answer is taken
+from the cached record when it is still the same one: same other statement, year and currency
+(fair_value._with_known).
 """
 
 import argparse
@@ -54,6 +56,12 @@ def _valid(ticker: str, kind: str, cache_dir: Path):
         errors = rec.get("errors") or {}
         return not any(fam in errors and old.get(field) is not None for fam, field in FAMILIES)
     return check
+
+
+def _known(ticker: str, cache_dir: Path) -> dict:
+    """What a fetch is given of the cached record: its `statements`, if it has any."""
+    rec = load_fundamentals(ticker, cache_dir)
+    return {"known": rec["statements"]} if rec and isinstance(rec.get("statements"), dict) else {}
 
 
 def _stalest_first(rows: list[dict], cache_dir: Path) -> list[dict]:
@@ -110,16 +118,17 @@ def main(argv=None, fetch=fetch_fundamentals, refresh=refresh_universe, sleep=ti
         rows = [{"ticker": c, "kind": kinds.get(c, "stock")} for c in wanted]
 
     rows = _stalest_first(rows, cache_dir)
-    fresh = failed = 0
+    fresh = failed = kept = 0
     for i, row in enumerate(rows):
         t, kind = row["ticker"], row["kind"]
         if i:
             sleep(0.3)
-        _, ok = keep_last_good(lambda: carry_history(fetch(t, kind),
-                                                     load_fundamentals(t, cache_dir)),
-                               lambda: load_fundamentals(t, cache_dir),
-                               lambda v: write_json(fundamentals_path(t, cache_dir), v),
-                               _valid(t, kind, cache_dir))
+        rec, ok = keep_last_good(lambda: carry_history(fetch(t, kind, **_known(t, cache_dir)),
+                                                       load_fundamentals(t, cache_dir)),
+                                 lambda: load_fundamentals(t, cache_dir),
+                                 lambda v: write_json(fundamentals_path(t, cache_dir), v),
+                                 _valid(t, kind, cache_dir))
+        kept += ok and bool((rec or {}).get("statement_kept"))
         fresh += ok
         failed += not ok
     print(f"weekly: {len(rows)} tickers, {fresh} refreshed, {failed} kept or missing")
@@ -131,6 +140,8 @@ def main(argv=None, fetch=fetch_fundamentals, refresh=refresh_universe, sleep=ti
             extra = rec.get("extra") if rec else None
             missing += not (isinstance(extra, dict) and isinstance(extra.get("earnings_dates"), list))
         print(f"weekly: earnings history missing for {missing} of {len(stocks)} stocks")
+    if kept:
+        print(f"weekly: a statement request got no answer for {kept} stocks, the cached statement was used")
     return 1 if rows and fresh == 0 else 0
 
 

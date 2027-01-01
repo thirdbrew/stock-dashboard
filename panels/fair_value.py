@@ -11,6 +11,7 @@ from core.metrics.fair_value import build_card
 from panels import Panel, TickerContext, finish, last_close, page_template
 
 ID, TITLE = "fair_value", "Fair value"
+STATEMENTS = ("cashflow", "financials")     # the names `statement_kept` can have
 
 
 def _inputs(ctx: TickerContext, price: float) -> dict:
@@ -61,6 +62,8 @@ def _block(ctx: TickerContext, price: float) -> dict:
         "piotroski_max": pio[1] if pio else None,
         "leverage_flags": list(lev["flags"]) if lev else None,
     }
+    if ctx.fundamentals.get("statement_kept") in STATEMENTS:
+        block["statement_kept"] = ctx.fundamentals["statement_kept"]
     if ctx.mode == "local":
         block["local"] = {"price": price, "bear": dcf["bear"], "base": dcf["base"],
                           "bull": dcf["bull"]}
@@ -100,6 +103,13 @@ SCRIPT = r"""
   quality = quality.map(function (r) { while (r.length < 6) { r.push("n/a"); } return r; });
   body.appendChild(SD.el("p", "Value per share against the last close: bear, base and bull show how far each is above or below the price."));
   SD.table(body, heads, rows);
+  var names = { cashflow: "cash flow statement", financials: "income statement" };
+  items.forEach(function (it) {
+    var b = SD.block(it, "fair_value"), name = b && names[b.statement_kept];
+    if (!name) { return; }
+    body.appendChild(SD.el("p", it.ticker + ": the source gave no answer for the " + name +
+      " when these figures were fetched, so the model used the one of an earlier fetch."));
+  });
   SD.table(body, ["Ticker", "ROIC", "WACC", "Creates value", "Piotroski score", "Leverage flags"], quality);
   body.appendChild(SD.el("p", "A description, not advice: nothing here has been shown to predict returns. Funds have no fair value here."));
 """
