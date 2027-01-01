@@ -215,7 +215,10 @@ been switched on, so the list goes on at item 4.
     the fund list, so its own row fetches it again (`_closes_of` in `build.py`), and if that fails
     too its row is missing from the funds table. The measure is loaded once per build, beside the
     benchmark and the rates measure. In local mode a failed load is not tried again until the
-    session renews, at the next New York day, the 16:30 mark or midnight UTC.
+    session renews, at the next New York day, the 16:30 mark or midnight UTC. Any other ticker whose
+    prices could only be read from an older file is asked for again after a minute (`old_prices` in
+    `local/server.py`); the measures and the benchmark are left alone, because the fits of all
+    tickers use the closes they were loaded with.
 51. The list-wide table `data/market.json` is written by every build from the ticker files and
     answered empty by the local server. Its columns are `MARKET_FIELDS` in `build.py`; the page
     reads them by name, so a column can be added without touching the page. The output check reads

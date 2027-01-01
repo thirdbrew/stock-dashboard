@@ -27,6 +27,7 @@ from collections.abc import Callable, Sequence
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import pandas as pd
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, Response
@@ -35,14 +36,14 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import weekly
 from build import (BENCHMARK_STALE_WARNING, CRYPTO_FUNDS, NY, SESSION_DONE, SITE_DIR, Fetchers,
                    Shared, calendar_payload, completed_fetchers, crypto_payload, empty_scorecard,
-                   failed_payload, index_payload, load_series, market_payload, prepare_shared,
+                   failed_payload, index_payload, load_series_checked, market_payload, prepare_shared,
                    radar_payload, render_page, select_rows, ticker_payload)
 from core.blocked import blocked_tickers
 from core.data.cache import clean_json, write_json
 from core.data.fundamentals import (carry_history, fetch_fundamentals, fundamentals_path,
                                     has_history, load_fundamentals)
 from core.data.universe import ETFS
-from core.symbols import canonical
+from core.symbols import canonical, is_coin
 from panels import CRYPTO_PROXY, PRIVATE_PREFIX, Panel, load_panels
 
 HOST = "127.0.0.1"
@@ -174,6 +175,14 @@ def _loses_nothing(rec: dict, old: dict, today: date) -> bool:
                    for k, v in had.items())
 
 
+def _behind(t: str, closes: pd.Series, shared: Shared) -> bool:
+    """Whether ticker `t`'s closes end before the session of the page (a coin's: before the last whole
+    UTC day)."""
+    newest = (shared.started.astimezone(timezone.utc).date() - timedelta(days=1) if is_coin(t)
+              else shared.as_of)
+    return closes.index[-1].date() < newest
+
+
 class _SameOriginOnly:
     """Refuse a request whose Sec-Fetch-Site header is present and is neither same-origin nor
     none: a page on another site (or another local port) must not make this server fetch
@@ -214,6 +223,9 @@ class _Session:
         self.shared: Shared | None = None
         self.notes: list[str] = []
         self.retry_at: dict[tuple[str, str], datetime] = {}     # ("closes" | "fund", ticker)
+        # tickers shown from an older price file because the fetch failed: ticker -> (the shared inputs
+        # that hold the old closes, when to ask again). An entry of other shared inputs is out of date.
+        self.old_prices: dict[str, tuple[Shared, datetime]] = {}
         self.refreshed: set[str] = set()     # tickers whose fundamentals were refreshed this run
         self.renewed: dict[str, date] = {}   # ticker -> the day a week-old record was last asked for
         # the crypto funds' payloads for the funds file: ticker -> (self.key at the time, payload);
@@ -230,8 +242,9 @@ def create_app(cache_dir: Path, private_dir: Path | None, fetchers: Fetchers = F
     a fundamentals record, `static_dir` holds the .js and .css files, `crypto_funds` is the list of
     (ticker, coin) the funds file lists (None: build.CRYPTO_FUNDS); all four are parameters so
     that tests run offline. A failed fetch for a ticker is never stored and is tried again only
-    after RETRY_AFTER by the `now` clock. Raises ValueError, at
-    start-up, for a private folder that is unsafe or malformed."""
+    after RETRY_AFTER by the `now` clock; until one succeeds, a ticker with an older price file is
+    shown from that file. Raises ValueError, at start-up, for a private folder that is unsafe or
+    malformed."""
     cache_dir, root = Path(cache_dir), Path(root)
     funds = list(CRYPTO_FUNDS if crypto_funds is None else crypto_funds)
     static_root = Path(static_dir).resolve()
@@ -289,6 +302,11 @@ def create_app(cache_dir: Path, private_dir: Path | None, fetchers: Fetchers = F
 
     def release(kind: str, t: str) -> None:
         session.retry_at.pop((kind, t), None)
+
+    def ask_again(t: str, shared: Shared) -> bool:
+        """Whether the ticker's closes in `shared` are old ones and it is time for another fetch."""
+        of, due = session.old_prices.get(t, (None, None))
+        return of is shared and now() >= due
 
     def row_of(t: str) -> dict:
         for r in universe():
@@ -387,17 +405,25 @@ def create_app(cache_dir: Path, private_dir: Path | None, fetchers: Fetchers = F
                     shared, _notes = current()     # this request goes on with this object
                     if shared is None:
                         return _dump(failed_payload(row, "local", panels))
-                    fetch_closes = t not in shared.closes
-                    if fetch_closes and held("closes", t):
+                    first = t not in shared.closes
+                    if first and held("closes", t):
                         return _dump(failed_payload(row, "local", panels))
+                    fetch_closes = first or ask_again(t, shared)
                 if fetch_closes:                   # the price fetch runs outside session.lock
-                    series = load_series(t, cache_dir, shared.fetchers, "local", shared.started)
+                    series, fresh = load_series_checked(t, cache_dir, shared.fetchers, "local",
+                                                        shared.started)
                     with session.lock:
-                        if series is None:         # a failure is never remembered as a result
+                        if first and series is None:    # a failure is never remembered as a result
                             hold("closes", t)
                             return _dump(failed_payload(row, "local", panels))
                         release("closes", t)
-                        shared.closes[t] = series
+                        if first or (fresh and series is not None):
+                            shared.closes[t] = series
+                            shared.forecasts.pop(t, None)       # it was made from the old closes
+                        if not fresh and _behind(t, shared.closes[t], shared):
+                            session.old_prices[t] = (shared, now() + RETRY_AFTER)
+                        else:
+                            session.old_prices.pop(t, None)
                 ensure_fundamentals(row)           # fetches outside session.lock
                 with session.lock:
                     payload, _forecast = ticker_payload(row, shared, panels)
@@ -451,7 +477,8 @@ def create_app(cache_dir: Path, private_dir: Path | None, fetchers: Fetchers = F
     def fund_payload(t: str, key) -> dict | None:
         """The ticker file of crypto fund `t` for the session `key`: the one the session already
         holds, else one built the way the ticker route builds it (the fund's lock, fetches outside
-        session.lock) and kept when it is ok. None when it cannot be read back."""
+        session.lock) and kept when it is ok and not behind the page's session, whose closes a
+        later fetch may still bring. None when it cannot be read back."""
         with session.lock:
             held_one = session.fund_payloads.get(t)
             if held_one is not None and held_one[0] == key:
@@ -461,7 +488,8 @@ def create_app(cache_dir: Path, private_dir: Path | None, fetchers: Fetchers = F
             return None
         if payload.get("ok") is True:
             with session.lock:
-                if session.key == key:
+                if (session.key == key and session.shared is not None
+                        and payload.get("as_of") == session.shared.as_of.isoformat()):
                     session.fund_payloads[t] = (key, payload)
         return payload
 
